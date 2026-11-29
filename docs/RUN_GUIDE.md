@@ -174,9 +174,9 @@ where people sign in with Microsoft Entra ID and MFA.)
 |---|---|
 | **Work email** | Any address at the organisation's domain, e.g. `lena@acme-demo.com`. It does not need to exist anywhere; it is the name that appears in approvals, notes and the audit log. |
 | **Role** | Lead, Analyst, CISO, Auditor, Automation admin or Admin (what each can do is below). |
-| **Data scope** | *All domains* (normal), or *Phishing only* / *Incident only* / *Vulnerability only* to show a person limited to one team's data. |
 
-Press **Continue**. The sidebar footer shows the role and scope you are signed in with. A sign-in lasts 8 hours and
+There is no per-domain choice: every analyst sees phishing, incident and vulnerability cases alike. Press
+**Continue**. The sidebar footer shows the role you are signed in with. A sign-in lasts 8 hours and
 includes MFA, so approvals and other step-up actions work.
 
 **Switch user:** click your name (top right) → **Sign out**, then sign in as someone else.
@@ -194,7 +194,6 @@ Use these so the names match the rest of this guide and the presenter guide:
 | `lena@acme-demo.com` | **Lead** | All domains | Everything an analyst can, plus approve high-impact actions, assign cases to others, roll back, approve policy changes, kill switch, export evidence | The main walkthrough (default on the form) |
 | `alice@acme-demo.com` | **Lead** | All domains | Same as Lena | A second Lead, e.g. to approve an action Lena requested herself |
 | `ann@acme-demo.com` | **Analyst** | All domains | Investigate, take cases and add notes, request and approve normal actions, resolve entities, read the audit log | Day-to-day triage; an analyst cannot approve high-impact actions or reassign someone else's case |
-| `pia@acme-demo.com` | **Analyst** | Phishing only | As Ann, but sees only phishing | Data scoping: other domains disappear from the menu and their records answer "not found" |
 | `ada@acme-demo.com` | **Admin** | All domains | Manage access (grant / revoke roles, service-account keys), connectors (test, run jobs), kill switch, export evidence | Access management and separation of duties |
 | `max@acme-demo.com` | **Automation admin** | All domains | Propose automation-policy changes, connectors and jobs, kill switch | Policy change control: they propose, a Lead approves |
 | `audrey@acme-demo.com` | **Auditor** | All domains | Read everything, audit log and verification, compliance pack and audit export | Audit and compliance, read-only |
@@ -243,15 +242,12 @@ The platform recommends actions; nothing runs until a person with the right role
    Signed in as Ada (Admin), Max (Automation admin) or Audrey (Auditor), the same Approve is refused.
 4. **Audit log**: the recommendation, Lena's approval and the execution, in the hash chain.
 
-#### Showing data scope
+#### Data scope
 
-Sign in as `pia@acme-demo.com`, Analyst, **Phishing only**.
-- The menu loses Vulnerabilities, Cloud posture and Shadow IT.
-- Cases and Approvals list only phishing.
-- Intelligence (which spans every domain) is refused with "cross-domain data requires all-domain access"; the
-  self-check and notifications cards on Integrations are not shown.
-- Open an incident case's address (copy it from Lena's window): it answers "not found", which also hides that the
-  record exists.
+The sign-in form no longer separates phishing, incident and vulnerability analysts: any analyst sees all three
+kinds of case. Limiting a person to one domain is still possible outside the form, for an organisation that wants
+it: an Entra app role with a domain suffix (`SOC.Analyst.Phishing`), an access grant with a scope, or a dev token
+with `&domains=phishing`. Such a person's menu loses the other domains, and those records answer "not found".
 
 #### Tokens for scripts and the API
 
@@ -712,7 +708,7 @@ analysts before go-live. To serve many analysts, start several processes: `$env:
 ```text
 START        . .\scripts\load_env.ps1 ; python -m soc_platform init-db ; python -m soc_platform demo ; python -m soc_platform serve
 OPEN         http://127.0.0.1:8080   (lena@acme-demo.com, Lead)      second approver: alice@acme-demo.com, Lead
-USERS        ann Analyst · pia Analyst + "Phishing only" · ada Admin · max Automation admin · audrey Auditor  (@acme-demo.com)
+USERS        ann Analyst (all three domains) · ada Admin · max Automation admin · audrey Auditor  (@acme-demo.com)
 SWITCH USER  your name (top right) > Sign out ; second person at once: private window
 HEALTH       http://127.0.0.1:8080/health
 UPLOAD       Phishing > Analyse a message > .eml       new samples: cred_phish_lookalike, html_attachment_phish,

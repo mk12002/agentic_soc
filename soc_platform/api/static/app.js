@@ -405,7 +405,6 @@ function signInScreen() {
     <h1>Sign in</h1>
     <div class="field"><label for="si-user">Work email</label><input class="input" id="si-user" value="lena@acme-demo.com" autocomplete="username"></div>
     <div class="field"><label for="si-role">Role</label><select id="si-role">${['lead', 'analyst', 'ciso', 'auditor', 'automation_admin', 'admin'].map(r => `<option value="${r}">${roleName(r)}</option>`).join('')}</select></div>
-    <div class="field"><label for="si-scope">Data scope</label><select id="si-scope">${[['', 'All domains'], ['phishing', 'Phishing only'], ['incident', 'Incident only'], ['vulnerability', 'Vulnerability only']].map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
     <button class="btn primary" data-fn="signIn" data-args="[]" style="justify-content:center;height:36px">Continue</button>
     <div class="foot">Development sign-in. In production the console uses Microsoft Entra ID single sign-on with MFA; this form is only available when <code>SOC_AUTH_MODE=dev</code>.</div>
     <button class="btn ghost sm" data-fn="toggleTheme" data-args="[]" id="theme-btn" style="align-self:flex-start"></button>
@@ -413,8 +412,9 @@ function signInScreen() {
   paintThemeButton();
 }
 async function signIn() {
-  const u = $('#si-user').value.trim(), role = $('#si-role').value, scope = $('#si-scope').value;
-  const r = await fetch(`/api/v1/dev/token?user=${encodeURIComponent(u)}&roles=${encodeURIComponent(role)}${scope ? '&domains=' + encodeURIComponent(scope) : ''}`);
+  // no per-domain choice: every sign-in sees phishing, incident and vulnerability cases alike
+  const u = $('#si-user').value.trim(), role = $('#si-role').value;
+  const r = await fetch(`/api/v1/dev/token?user=${encodeURIComponent(u)}&roles=${encodeURIComponent(role)}`);
   if (!r.ok) { toast('Development sign-in is disabled on this server. Use Entra ID SSO.', true); return; }
   TOKEN = (await r.json()).token;
   try { sessionStorage.setItem('soc_token', TOKEN); } catch (e) { /* ignore */ }

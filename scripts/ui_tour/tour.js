@@ -431,20 +431,16 @@ async function visit(page, hash, name, full = true) {
     console.log('stored-XSS probe checked');
   }
 
-  // phishing-only analyst: the Data scope field on the sign-in form really limits what they see
+  // an analyst signs in without choosing a domain and sees phishing, incident and vulnerability cases alike
+  // (domain scoping stays available through Entra app roles and access grants - covered by the API tests)
   await page.click('.user'); await page.click('[data-fn="signOut"]'); await page.waitForSelector('#si-user');
-  await page.fill('#si-user', `pia@${EST.org}`); await page.selectOption('#si-role', 'analyst');
-  await page.selectOption('#si-scope', 'phishing');
+  if (await page.$('#si-scope')) problems.push('sign-in form still offers a per-domain data scope');
+  await page.fill('#si-user', `ann@${EST.org}`); await page.selectOption('#si-role', 'analyst');
   await page.click('[data-fn="signIn"]'); await page.waitForSelector('.sidebar');
   const nav = await page.$$eval('[data-nav]', as => as.map(a => a.dataset.nav));
-  if (nav.includes('vulnerabilities') || nav.includes('shadow-it') || !nav.includes('phishing')) problems.push('scoped sign-in: menu not limited - ' + nav.join(','));
-  const scopedCases = await page.evaluate(async () => (await (await fetch('/api/v1/cases', {headers: {Authorization: 'Bearer ' + sessionStorage.getItem('soc_token')}})).json()).map(c => c.domain));
-  if (scopedCases.some(d => d !== 'phishing')) problems.push('scoped sign-in: non-phishing cases listed');
-  for (const r of ['intelligence', 'vulnerabilities', 'shadow-it']) {      // typed-in addresses outside the scope
-    await page.goto(`${BASE}/#/${r}`); await settle(page);
-    if (!(await page.textContent('#main')).includes('outside your data scope') && !(await page.textContent('#main')).includes('needs all-domain access'))
-      problems.push(`scoped sign-in: ${r} did not explain the scope`);
-  }
+  if (!nav.includes('phishing') || !nav.includes('vulnerabilities')) problems.push('analyst sign-in: menu misses a domain - ' + nav.join(','));
+  const analystCases = await page.evaluate(async () => (await (await fetch('/api/v1/cases', {headers: {Authorization: 'Bearer ' + sessionStorage.getItem('soc_token')}})).json()).map(c => c.domain));
+  for (const d of ['phishing', 'incident']) if (!analystCases.includes(d)) problems.push(`analyst sign-in: no ${d} cases listed`);
 
   // ---------- layout audit at narrower widths, every screen, both themes
   await page.click('.user'); await page.click('[data-fn="signOut"]'); await page.waitForSelector('#si-user');
