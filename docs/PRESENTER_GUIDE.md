@@ -40,7 +40,7 @@ Nobody sees the attack. Analysts stitch it together by hand, across consoles, un
 three workflows - reported phishing, incidents, vulnerabilities - consume most of the day.
 
 **What this is.** One investigation and automation layer on top of the tools the organisation already owns. It
-pulls from 21 tools through their APIs, resolves every host and person to one identity across all of them, and runs
+pulls from 20 tools through their APIs, resolves every host and person to one identity across all of them, and runs
 the three workflows on that shared picture. A cross-domain intelligence layer then correlates across workflows:
 one page tells the whole attack story across every tool, with the evidence for each step, what was checked and
 not found, who and what was reached, and a phased response plan.
@@ -75,11 +75,12 @@ Almost every challenge maps to one of these. Name the principle, then show where
 
 Draw it as four layers (full diagram in [ARCHITECTURE.md](ARCHITECTURE.md)):
 
-1. **Connectors (21).** One SDK: rate budgets under each vendor's limits, backoff, cursors, reconciliation,
+1. **Connectors (20).** One SDK: rate budgets under each vendor's limits, backoff, cursors, reconciliation,
    per-record fault isolation. Each has a *live* mode (vendor API) and a *fake* mode (vendor-shaped fixtures, same
    code). CrowdStrike, Defender for Endpoint, Defender for Office 365 (+ Exchange admin), Entra ID, Defender for Identity, Rapid7, Wiz,
-   Avanan, Umbrella, Canary, Delinea Secret Server, Delinea Privilege Manager, NVD, EPSS, CISA KEV, threat-intel
-   fusion (8 sources), ServiceNow, Jira, CMDB CSV, Sentinel, generic SIEM webhook.
+   Avanan, Umbrella, Canary, Delinea Secret Server, Delinea Privilege Manager, NVD, EPSS, CISA KEV,
+   ServiceNow, Jira, CMDB CSV, Sentinel, generic SIEM webhook. No outside reputation service (VirusTotal and the
+   like) is used: domains and files are judged by Umbrella and the EDRs.
 2. **Core.**
    - Context store with entity resolution: one canonical host or person across all tools.
    - Cases and evidence.
@@ -132,7 +133,7 @@ python -m soc_platform reset-demo --yes      # the same data, fresh (refuses whi
 - the cloud misconfigurations, routed to their teams
 - the correlation, the three standard reports, and an audit-chain check
 
-Result: 7 phishing + 3 incident cases, 6 open vulnerabilities, 37 actions awaiting approval (incident 18, phishing 16,
+Result: 7 phishing + 3 incident cases, 6 open vulnerabilities, 34 actions awaiting approval (incident 15, phishing 16,
 vulnerability 3) - the same with or without the ML engine. It uses `SOC_ORG_DOMAINS`, `SOC_RAW_PAYLOAD_DIR` and `SOC_REPORT_OUTPUT_DIR` from settings. Running
 it twice changes nothing.
 
@@ -215,7 +216,7 @@ it called, the situation brief, the correlated findings with next steps, and the
 it, who clicked, and whether any device or account shows compromise."
 **Point at, top to bottom:**
 1. **Verdict and confidence.** Malicious, from the deterministic analyser: look-alike sender domain,
-   DMARC fail, credential lure, threat-intel hits.
+   DMARC fail, credential lure.
 2. **Assessment.** Hover any E-number to see the exact evidence row.
 3. **Facts vs inferences**, listed separately.
 4. **Campaign scope:** 8 recipients across 2 message variants (Defender for Office 365 campaign search).
@@ -349,7 +350,7 @@ switch, integration freshness."
 ### W11 - Integrations (1 min)
 
 **Click:** Integrations.
-**Say:** "Twenty-one connectors, each with a stage - Fixtures here - and freshness checked against each stream's
+**Say:** "Twenty connectors, each with a stage - Fixtures here - and freshness checked against each stream's
 expected cadence. In your environment each tool is connected from this screen: the secrets go in your vault, the
 settings and stage are set here, the platform runs a preflight - sign-in, every permission, parsing, data freshness,
 volume - and a second person approves. It's in force within seconds, no restart. A tool is trusted step by step:
@@ -437,23 +438,22 @@ Use these when someone asks "how do you get that number?". Every one is determin
 
 ### 6.3 Phishing verdict
 
-- **Signals:** a sum of named, weighted signals from header, URL, content, attachment and threat intel, for
-  example look-alike sender or URL domain, DMARC/DKIM failures, credential lure, urgency, bank-detail change and
-  intel hits. Strong authentication or an internal authenticated sender subtract weight. The score is clamped to
+- **Signals:** a sum of named, weighted signals from header, URL, content and attachment, for
+  example look-alike sender or URL domain, DMARC/DKIM failures, credential lure, urgency and bank-detail change. Strong authentication or an internal authenticated sender subtract weight. The score is clamped to
   0-1.
-- **Thresholds:** **malicious** if score ≥ 0.70, or intel says malicious and score ≥ 0.50. **Suspicious** if
+- **Thresholds:** **malicious** if score ≥ 0.70. **Suspicious** if
   score ≥ 0.35. **Spam** if bulk or urgency without phishing signals. Otherwise **safe**.
 - **Auto-close:** clear-safe and clear-spam reports with confidence ≥ 0.7 are closed and the reporter is answered.
   10 % are sampled for analyst QA, chosen deterministically by hashing.
-- **The trained ML engine runs alongside, by default:** seven models, one per e-mail component - header, content
-  (a text classifier trained on public phishing and spam data), URL, attachment, threat intel, user behaviour
+- **The trained ML engine runs alongside, by default:** five models, one per e-mail component - header, content
+  (a text classifier trained on public phishing and spam data), URL, attachment, user behaviour
   (sandbox only with a detonation host). Each scores its part of the
   e-mail; the engine's decision graph combines them. The platform then fuses the models' verdict with the rules'
   verdict: the more severe wins, both are shown on the case with every model's score, and when *only* the models
   alarm on a properly authenticated sender without high confidence, the case goes to an analyst as suspicious.
-- **Measured on 46 labelled messages:** combined 100 % detection; the models alone 79 %, the rules alone 100 %
-  (the corpus was written with the rules, so it favours them). Given the platform's data (threat intel,
-  who has mailed whom before), the models stopped calling a genuine invoice malicious, and the combination got
+- **Measured on 46 labelled messages:** combined 100 % detection; the models alone 89 %, the rules alone 100 %
+  (the corpus was written with the rules, so it favours them). Given the platform's data (who has mailed whom
+  before, department, arrival time), the models stopped calling a genuine invoice malicious, and the combination got
   all 46 test messages exactly right. **Say:** "That's a regression check, not an accuracy claim -
   accuracy is measured in shadow mode on your own reported mail."
 
@@ -651,7 +651,7 @@ and recommendation is identical."
 
 | Check | Result |
 |---|---|
-| Platform test suite | 1060 passed on SQLite (with PostgreSQL's rules enforced; Python 3.11 and 3.13) and 1055 on PostgreSQL 16 (a few database-specific checks run on only one of them), plus opt-in live tests |
+| Platform test suite | 1082 passed on SQLite (with PostgreSQL's rules enforced) and 1079 on PostgreSQL 16 (a few database-specific checks run on only one of them), plus opt-in live tests |
 | Live LLM suite (Azure AI Foundry, gpt-4.1-mini) | 9 passed: incident summaries, phishing explanations, analyst answers, deep analysis, all 7 standard reports, planner, every call OK on the pinned model, no pseudonym tokens reaching analysts |
 | Live public feeds (NVD, EPSS, CISA KEV) | passed |
 | Phishing ML engine suite | 205 passed |
@@ -811,7 +811,7 @@ added a guardrail that removes any sentence stating a figure that isn't in its e
 |---|---|
 | Is it hard-coded to the demo data? | No. The generalisation test renames the entire organisation and requires identical results and zero leaked names (W12). |
 | How is the Dome Score worked out, and can we change it? | Eight pillars, each computed from the records and shown with its count (identity, endpoint, vulnerability exposure, cloud posture, email, response, detection coverage, tool health). The score is the weighted average of the pillar scores shown, so anyone can recompute it from the screen. The weights are yours: move a slider to preview the result (nothing is saved), and a lead saves them with a reason; every version is kept and audited. A weight changes how much a pillar counts, never the pillar's own figure, and no figure on that screen comes from AI. |
-| How was it tested? | See §16. In short: 1060 platform tests, 205 engine tests, run on both SQLite and PostgreSQL; live tests (public feeds, the LLM); penetration tests; property-based fuzzing; time-travel tests; a consistency suite; a browser tour with an accessibility scan and an XSS probe; stress tests; and a feature-by-feature verification report. The platform also self-checks hourly. |
+| How was it tested? | See §16. In short: 1082 platform tests, 204 engine tests, run on both SQLite and PostgreSQL; live tests (public feeds, the LLM); penetration tests; property-based fuzzing; time-travel tests; a consistency suite; a browser tour with an accessibility scan and an XSS probe; stress tests; and a feature-by-feature verification report. The platform also self-checks hourly. |
 | What happens if the LLM or a tool goes down? | Nothing breaks. Connecting to the model gives up after 10 s; reading an answer after 30 s (short answers) or 120 s (long reviews). After 3 failures a circuit breaker answers from the deterministic path instantly for 60 s. Throttling is retried once. A stopped scheduler shows a banner on every screen. Every case is in FAILURE_MODES.md. |
 | Is it tuned to your demo data? | No. Seeded variants (different organisations, people, machines, volumes) run through the same tests, the browser tour and the live LLM; no output mentions the demo organisation. |
 | Do the numbers agree everywhere? | Yes, and it is proven continuously: the self-check recomputes each shared figure through every code path every hour, and the test suite compares them across dashboards, lists, briefs, answers, reports and the rendered screens. |
@@ -841,7 +841,7 @@ added a guardrail that removes any sentence stating a figure that isn't in its e
 | How long does an analysis take? | Measured with every vendor API call taking 400 ms (typical for cloud security APIs): a reported phishing e-mail is fully analysed (campaign, who clicked, endpoint and identity impact) in about **3 s**, or 9-12 s with the LLM writing the explanation. An incident investigation across the tools takes about **2-3 s** (8-16 s with the LLM summary), and pulling new alerts from every tool under 1 s. A full vulnerability refresh across the four scanners and the intel feeds takes about **6.5 s** (was 13 s). A benign e-mail takes about 1 s and costs no tokens. |
 | Does the analyst wait for that? | No. Analysis runs in the background as data arrives. Opening a case, story or list takes under 0.1 s, because the results are stored. What an analyst does wait for: an analyst question (~7 s), a first deep analysis (~14 s, then cached) and a report (~7 s). The situation brief is prepared in the background. |
 | How quickly does a reported e-mail become a case? | The reporting mailbox is checked every 2 minutes (configurable), then analysis takes seconds. Uploads in the console are analysed immediately. |
-| What made it fast? | Within one analysis the tools are asked in parallel: threat-intel sources, the other e-mail control, click and DNS checks, and per user Defender, CrowdStrike and Entra. LLM narratives and report sections are also written in parallel. The same applies to incident and vulnerability syncs: every tool downloads at once while the data is stored in order. A phishing analysis went from 12.5 s to 2.9 s, alert ingest from 4.5 s to 0.9 s, a vulnerability refresh from 13 s to 6.5 s and a report from 22 s to 7 s. Results are merged in a fixed order, so they are identical every run, and every vendor's rate limit is still respected. A test fails if analysis ever goes back to asking tools one by one. |
+| What made it fast? | Within one analysis the tools are asked in parallel: the other e-mail control, click and DNS checks, and per user Defender, CrowdStrike and Entra. LLM narratives and report sections are also written in parallel. The same applies to incident and vulnerability syncs: every tool downloads at once while the data is stored in order. A phishing analysis went from 12.5 s to 2.9 s, alert ingest from 4.5 s to 0.9 s, a vulnerability refresh from 13 s to 6.5 s and a report from 22 s to 7 s. Results are merged in a fixed order, so they are identical every run, and every vendor's rate limit is still respected. A test fails if analysis ever goes back to asking tools one by one. |
 | And with the LLM on - does a case wait for the model? | No. The background jobs put the case on screen as soon as its verdict, evidence and recommendations are decided (the "without LLM" times above), then add the model's written explanation. For a batch, all explanations are written in parallel, so 10 new incidents wait for about three model calls, not ten. The case page says "the written explanation is being prepared" meanwhile. The model never changes a decision, so nothing is lost by not waiting. |
 | Can we see real model response times? | Yes. Every model call's duration is stored, and `GET /api/v1/llm/status` shows the median and 95th percentile per workflow over 30 days. |
 | What if a tool is slow? | Each lookup has its own 20-second limit. A slow tool delays one case by at most that, and is then reported as unavailable while the rest of the analysis completes. |
@@ -860,10 +860,10 @@ added a guardrail that removes any sentence stating a figure that isn't in its e
 
 | Question | Answer |
 |---|---|
-| Where are our trained models? | Six run on every reported e-mail: header, content (a text classifier), URL, attachment, threat intel, user behaviour. The sandbox model needs an isolated detonation host, so it runs only when one is configured. Each case's *Analysis* card shows the models' verdict, every model's score and how reliable it measured, next to the rules' verdict. |
-| Do the models send our mail anywhere? | No. Inside the platform the engine is strictly offline: every external lookup and cloud service is switched off, and a test blocks all network access and requires zero connection attempts. Threat intelligence comes from the platform's own configured sources. |
-| Are the models fed properly? | Yes - the platform gives them what they cannot see in the e-mail: its 8-source threat intelligence, whether this person has received mail from this sender before (from the mail flow), their department, and whether it arrived in business hours. With that data the models stopped calling a genuine Azure invoice malicious. |
-| Why also rules? | Two independent views. On our test data the rules catch two kinds the models miss (an HTML attachment carrying a login form, a bank-detail change with no link). And the content and user-behaviour models may not decide alone: a models-only alarm needs the header, URL, attachment or threat-intel model, or the rules, to agree - otherwise an analyst decides. |
+| Where are our trained models? | Five run on every reported e-mail: header, content (a text classifier), URL, attachment, user behaviour. The sandbox model needs an isolated detonation host, so it runs only when one is configured. Each case's *Analysis* card shows the models' verdict, every model's score and how reliable it measured, next to the rules' verdict. |
+| Do the models send our mail anywhere? | No. Inside the platform the engine is strictly offline: every external lookup and cloud service is switched off, and a test blocks all network access and requires zero connection attempts. No outside threat-intelligence service is asked. |
+| Are the models fed properly? | Yes - the platform gives them what they cannot see in the e-mail: whether this person has received mail from this sender before (from the mail flow), their department, and whether it arrived in business hours. With that data the models stopped calling a genuine Azure invoice malicious. |
+| Why also rules? | Two independent views. On our test data the rules catch two kinds the models miss (an HTML attachment carrying a login form, a bank-detail change with no link). And the content and user-behaviour models may not decide alone: a models-only alarm needs the header, URL or attachment model, or the rules, to agree - otherwise an analyst decides. |
 | How accurate are the models? | On our 46 labelled test messages: the models alone catch 89 % with no false alarms; combined with the rules 100 %, every verdict exactly right. We replaced the delivered content model (a tiny transformer that caught 25 % of phishing on public test data) with a compact text classifier trained on public phishing and spam collections: 99 % on held-out data, half the size, and it shows the words that drove its score. Next: retrain it on your own reported mail. The test data is synthetic and small - real accuracy is measured in shadow mode on your own reported mail. |
 | Do we wait for them? | No. About 1 second per e-mail in the background; the models load once when the server starts (~10 s). |
 
@@ -894,14 +894,14 @@ added a guardrail that removes any sentence stating a figure that isn't in its e
 | Report data sources / standard reports | 17 / 7 |
 | ATT&CK techniques in the coverage model | 56 |
 | Requirements | 102 implemented and tested + 15 implemented, awaiting client data/environment, 0 blocked |
-| Platform tests / engine tests | 1060 SQLite, 1055 PostgreSQL / 205 |
+| Platform tests / engine tests | 1082 SQLite, 1079 PostgreSQL / 204 |
 | Penetration test groups / fuzzing properties | 24 / 11, all passing |
 | Features verified | 115 of 115 |
 | Live LLM tests | 9, all passing on Azure AI Foundry gpt-4.1-mini |
 | Stress tests | 0 false merges (400 hosts, 300 people) |
 | Risk half-life / bands | 7 days / critical ≥ 80, high ≥ 60, medium ≥ 30 |
 | VM SLAs | P1 7 d, P2 15 d, P3 30 d, P4 90 d (KEV → P1 SLA) |
-| Phishing thresholds | malicious ≥ 0.70 (≥ 0.50 with malicious intel), suspicious ≥ 0.35; auto-close ≥ 0.7 confidence, 10 % QA sample |
+| Phishing thresholds | malicious ≥ 0.70, suspicious ≥ 0.35; auto-close ≥ 0.7 confidence, 10 % QA sample |
 | LLM cost | ~$0.002 per incident summary, ~$0.001 per question; ~$5 / $26 / $150 a month (small / mid / large SOC) |
 
 ---
@@ -941,7 +941,7 @@ added a guardrail that removes any sentence stating a figure that isn't in its e
 
 Use this section when someone drills into a detail. Every fact here is taken from the code.
 
-### 15.1 The 21 connectors
+### 15.1 The 20 connectors
 
 Every connector runs on the same SDK:
 - per-tool request budgets under the vendor's rate limits
@@ -970,7 +970,6 @@ code).
 | NVD | Intel | recent CVEs; per-CVE lookup | CVSS and description | - |
 | FIRST EPSS | Intel | per-CVE lookup | Probability of exploitation in 30 days | - |
 | CISA KEV | Intel | catalogue | Known-exploited flag | - |
-| Threat-intel fusion | Intel | lookups against VirusTotal, AbuseIPDB, AlienVault OTX, URLhaus, ThreatFox, MalwareBazaar, GreyNoise, Shodan | One fused verdict per indicator, with each source's answer attributed | - |
 | ServiceNow | ITSM / CMDB | tickets, CMDB | Owners, support groups, criticality; ticket status | Create and update tickets |
 | Jira | ITSM | tickets | Ticket status | Create and update tickets |
 | CMDB CSV | CMDB | CSV file | Owners where there is no CMDB API | - |
@@ -1145,11 +1144,11 @@ Every screen works in light and dark themes and at 768 px and above. All times a
    - QR codes in images.
 
    Malformed or hostile MIME is tolerated, never fatal.
-3. **Analyse.** The seven trained models (one per component) and the deterministic signal model (§6.3) each give a
+3. **Analyse.** The trained models (one per component) and the deterministic signal model (§6.3) each give a
    verdict; the platform fuses them, keeps both opinions and every model's score, and sends a disputed
    authenticated sender to an analyst.
-4. **Enrich.** Threat-intel fusion on the URLs, domains, hashes and origin IP. A source that fails is reported as
-   unavailable.
+4. **No outside reputation look-ups.** No indicator goes to an outside reputation service; link domains are
+   checked against Umbrella (who resolved them, and its security categories).
 5. **Campaign scope.** Defender advanced hunting finds similar messages: recipients and variants.
 6. **Control reconciliation.** Defender's and Avanan's verdicts are compared, and a disagreement is a finding.
 7. **User impact.**
@@ -1257,7 +1256,7 @@ browser."
 
 | Kind of testing | What it proves | Result |
 |---|---|---|
-| **Unit and workflow tests** | Every workflow, rule and formula behaves as specified | 1060 platform tests (on SQLite and PostgreSQL), 205 engine tests |
+| **Unit and workflow tests** | Every workflow, rule and formula behaves as specified | 1082 platform tests (on SQLite and PostgreSQL), 204 engine tests |
 | **Two database engines** | The same suite on SQLite and on PostgreSQL 16, the production engine. SQLite runs are held to PostgreSQL's rules (text length, 32-bit integers, NUL characters), so production-only bugs fail in every run | Both green |
 | **Consistency** | The same figure agrees on every surface (dashboards, lists, badges, brief, analyst tools, reports, generated documents, the rendered screen); re-running every pipeline changes nothing; LLM on or off gives identical figures | Green on 3 estates |
 | **Generalisation** | Seeded variant organisations (different people, machines, volumes, suppliers) give correct results, and no output mentions the demo organisation | Green |

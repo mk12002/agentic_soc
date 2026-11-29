@@ -119,7 +119,6 @@ Per-tool setup and permissions: [docs/CONNECTORS.md](docs/CONNECTORS.md); deploy
 | Privileged access | Delinea Secret Server, Delinea Privilege Manager |
 | Exposure / cloud | Rapid7 InsightVM/Nexpose, Wiz, CrowdStrike Spotlight, Defender TVM |
 | Vulnerability intel | NIST NVD, FIRST EPSS, CISA KEV |
-| Threat intel | VirusTotal, AbuseIPDB, OTX, URLhaus, ThreatFox, MalwareBazaar, GreyNoise, Shodan (fused) |
 | ITSM / CMDB | ServiceNow (tickets + CMDB), Jira, CSV / cloud-subscription ownership mapping, and an ownership mapping uploaded in the console (Excel / CSV) for cloud resources the CMDB does not hold |
 | SIEM | Microsoft Sentinel, generic webhook (`POST /api/v1/ingest/alerts`) |
 
@@ -206,7 +205,7 @@ Results: [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 soc_platform/
   core/          schema, context store, entity + identity resolution, policy, actions, audit, auth, access,
                  crypto, retention, cases, enrichment
-  connectors/    SDK (rate limits, backoff, checkpoints, reconciliation), registry, tools/ (21 connectors)
+  connectors/    SDK (rate limits, backoff, checkpoints, reconciliation), registry, tools/ (20 connectors)
   llm/           governed LLM gateway (redaction, budget, prompt log, grounding)
   domains/       phishing/ (workflow, supplier risk, engine/ = 7-agent ML system) · incident/ · vulnerability/ (+ misconfig)
   intelligence/  risk, correlation, analyst, drift, ATT&CK coverage, shadow IT

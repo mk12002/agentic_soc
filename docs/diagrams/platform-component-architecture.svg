@@ -350,7 +350,7 @@
 <text x="380" y="1620" class="n" text-anchor="middle">A</text>
 <text x="400" y="1620" class="s">Every step: trace id (observability.py), audit_log append, access_log row, JSON log to SIEM.</text>
 <rect x="1660" y="70" width="720" height="1610" rx="12" class="zone"/>
-<text x="1674" y="90" class="z">21 connectors (tools/*.py) - vendor APIs over HTTPS 443, one least-privilege identity per tool</text>
+<text x="1674" y="90" class="z">20 connectors (tools/*.py) - vendor APIs over HTTPS 443, one least-privilege identity per tool</text>
 <rect x="1672" y="100" width="344" height="124" rx="7" class="ext"/>
 <text x="1682" y="118" class="t">CrowdStrike Falcon  (crowdstrike)</text>
 <text x="1682" y="136" class="s">OAuth2 client credentials</text>
@@ -472,13 +472,6 @@
 <text x="2038" y="1117" class="s">none</text>
 <text x="2038" y="1132" class="s">R www.cisa.gov .../known_exploited_</text>
 <text x="2038" y="1147" class="s">  vulnerabilities.json</text>
-<rect x="1672" y="1125" width="344" height="109" rx="7" class="ext"/>
-<text x="1682" y="1143" class="t">Threat-intel fusion  (threat_intel)</text>
-<text x="1682" y="1161" class="s">per-source API key (opt-in)</text>
-<text x="1682" y="1176" class="s">VirusTotal v3, AbuseIPDB v2/check, OTX,</text>
-<text x="1682" y="1191" class="s">URLhaus, ThreatFox, MalwareBazaar,</text>
-<text x="1682" y="1206" class="s">GreyNoise, Shodan - external</text>
-<text x="1682" y="1221" class="s">indicators only (internal withheld)</text>
 <path d="M308 196 H348" class="line"/>
 <path d="M1628 1000 H1668" class="line"/>
 <path d="M984.0 712 H990.0 V912" class="write"/>

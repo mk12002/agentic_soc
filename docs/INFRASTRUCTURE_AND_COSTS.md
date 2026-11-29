@@ -72,12 +72,11 @@ tool (writes only after a person approves an action). The one inbound path is an
 | Ownership CSV | A file the organisation maintains | owner, team, criticality per host | on change | mounted file |
 | Ownership mapping upload | Uploaded in the console (Excel / CSV) | team, owner, environment, criticality per resource / host pattern / subscription | on upload | the platform's database |
 | NIST NVD, FIRST EPSS, CISA KEV | Public internet | CVE details, exploit probability, known-exploited list | 6 h | public egress (CVE identifiers only are sent) |
-| Threat-intel sources (opt-in) | Vendor SaaS | reputation of **external** indicators only | on investigation | egress per approved source |
 | Generic SIEM push | The organisation's SIEM / SOAR | alerts pushed **into** the platform | as sent | the one inbound path, authenticated with an API key |
 | LLM | Azure OpenAI or the organisation's LLM gateway | (calls out with pseudonymised evidence) | on narrative | egress to the approved endpoint only |
 | Teams / Slack webhooks | SaaS | (calls out with findings above a threshold) | every minute if any | egress to the webhook hosts |
 
-**What this means for the hosting decision:** 16 of the 21 connectors call **SaaS or public internet** services, 3 reach tools that are usually on premises (the Rapid7 console and the two Delinea products), one reads a file and one receives pushes. So in either
+**What this means for the hosting decision:** 15 of the 20 connectors call **SaaS or public internet** services, 3 reach tools that are usually on premises (the Rapid7 console and the two Delinea products), one reads a file and one receives pushes. So in either
 hosting model the data already comes from the cloud; an on-premises platform still needs outbound internet to those
 APIs, and a cloud platform needs private connectivity only for the on-premises tools (Rapid7 console, Delinea when
 self-hosted). Hosting on premises therefore does not keep the security data off the internet - it is born there.
@@ -266,7 +265,7 @@ scenarios in the organisation's data-types workbook.
 | Factor | Azure (recommended) | On premises |
 |---|---|---|
 | Fit with existing estate | Entra ID, Defender, Sentinel and Azure OpenAI are already in Microsoft's cloud; same identity, logging and network policies | Fits if the organisation runs Kubernetes and PostgreSQL operations in-house |
-| Where the data comes from | 16 of 21 connectors call SaaS or public services: the data is already in Microsoft's and the vendors' clouds | Still pulled from the same SaaS APIs over the internet |
+| Where the data comes from | 15 of 20 connectors call SaaS or public services: the data is already in Microsoft's and the vendors' clouds | Still pulled from the same SaaS APIs over the internet |
 | High availability | Zone-redundant PostgreSQL with automatic failover, managed; AKS across 3 zones | 3-node PostgreSQL cluster (CloudNativePG) and 3 Kubernetes nodes the organisation operates |
 | Operations effort [A] | ≈ 1 person-day/month: image updates, reviewing alerts; the database, its patching, backups and failover are managed | ≈ 3-4 person-days/month: OS, Kubernetes and PostgreSQL upgrades, backup and restore drills, storage, hardware lifecycle |
 | Time to production [A] | days, from the Kubernetes package and a managed database | weeks, if a Kubernetes and PostgreSQL platform must first be built |
@@ -601,8 +600,7 @@ A node or a zone: nothing lost, traffic moves to the other replicas, the databas
 region: restore to the paired region from geo-redundant backups (`HIGH_AVAILABILITY.md` section 6, with the drill).
 
 **Does anything we own leave our environment?**
-CVE identifiers to NVD; external indicators (never internal addresses or our own domains) to approved threat-intel
-sources; pseudonymised evidence to the approved LLM endpoint. Nothing else.
+CVE identifiers to NVD; pseudonymised evidence to the approved LLM endpoint. Nothing else.
 
 **What if the LLM is off, down or over budget?**
 Figures, verdicts and actions are identical; narrative falls back to the platform's own cited text.

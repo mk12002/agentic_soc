@@ -798,19 +798,16 @@ notable and an Elastic Security alert. The response is `{"ingested": n, "rejecte
 without its id is refused with the reason while the rest of the batch lands, so the SIEM should not resend the batch
 on a partial rejection (an `ingest.rejected` line is also logged).
 
-### 4.17 Public intelligence (`nvd`, `epss`, `cisa_kev`) and threat-intel fusion (`threat_intel`)
+### 4.17 Public vulnerability intelligence (`nvd`, `epss`, `cisa_kev`)
 
 - **NVD / EPSS / CISA KEV:** no account needed; an NVD API key (`NVD_API_KEY`, free from NIST) raises the rate limit
   from 5 to 50 requests per 30 seconds. With `since` set, the NVD connector asks in windows of at most 120 days with
   both `lastModStartDate` and `lastModEndDate` - NVD refuses one without the other or a longer range.
   Egress: `services.nvd.nist.gov`, `api.first.org`, `www.cisa.gov`. Verified live.
-- **Threat-intel fusion:** each source is optional and used only when its key is present:
-  `THREAT_INTEL_VIRUSTOTAL_API_KEY`, `..._ABUSEIPDB_API_KEY`, `..._OTX_API_KEY`, `..._GREYNOISE_API_KEY`,
-  `..._SHODAN_API_KEY`, `..._ABUSECH_AUTH_KEY` (URLhaus, ThreatFox, MalwareBazaar). Egress: `www.virustotal.com`,
-  `api.abuseipdb.com`, `otx.alienvault.com`, `urlhaus-api.abuse.ch`, `threatfox-api.abuse.ch`, `mb-api.abuse.ch`,
-  `api.greynoise.io`, `api.shodan.io`. The client must approve which sources may receive its indicators and check
-  each source's licence for commercial use. Internal indicators are never sent: private / reserved IP addresses (documentation ranges - RFC 5737 - belong to no organisation and may be looked up),
-  single-label and private-suffix host names and anything under `SOC_ORG_DOMAINS` read "not checked".
+- **No outside indicator reputation.** The platform does not use VirusTotal, AbuseIPDB, AlienVault OTX, URLhaus,
+  ThreatFox, MalwareBazaar, GreyNoise or Shodan, and needs no key or egress for them: a domain is judged by
+  Umbrella's security categories, a file by the EDR's determination. Remove any `THREAT_INTEL_*`,
+  `VIRUSTOTAL_*`, `ABUSEIPDB_*`, `OTX_*` or `SHODAN_*` lines from an older settings file; they are no longer read.
 
 ### 4.18 Outbound allow-list (all tools)
 
@@ -826,7 +823,6 @@ on a partial rejection (an `ingest.rejected` line is also logged).
 | `<instance>.service-now.com` / `<site>.atlassian.net` | ticketing |
 | internal: Rapid7 console, Delinea servers | vulnerability, PAM |
 | `services.nvd.nist.gov`, `api.first.org`, `www.cisa.gov` | public vulnerability intelligence |
-| approved threat-intel sources (4.17) | enrichment |
 | the client's LLM gateway | narrative (section 5) |
 | the client's Teams/Slack webhook hosts | notifications (`SOC_NOTIFY_WEBHOOKS`) |
 
@@ -1172,7 +1168,6 @@ After each step: Integrations screen green, reconciliation matches the tool's ow
 | Rapid7 product/version and API access | live API vs CSV export |
 | ITSM system (ServiceNow or Jira), ticket table, CMDB field names | ticketing, ownership |
 | SIEM (Sentinel or another) | incident ingestion |
-| Approved threat-intel sources | enrichment |
 | The in-house LLM gateway: protocol, auth method, the model names to offer per feature (`SOC_LLM_MODELS`), concurrency and token allocation, whether it passes `response_format`, whether it can answer without streaming (it offers both GPT and Claude models, so the model names for `SOC_LLM_MODELS` come from it) | section 5 |
 | Delinea: the instance's REST API reference (secret-audit and sessions paths, the rotation call) and Privilege Manager's Swagger page (elevation-events and token paths) | 4.12 |
 | Whether approved actions may target admin accounts (needs a privileged Entra role on the connector's service principal) | 4.2 |

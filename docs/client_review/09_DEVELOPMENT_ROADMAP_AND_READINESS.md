@@ -23,7 +23,7 @@ connection to the organisation's tools and no organisation data until the integr
 | Area | Planned capability | Status |
 |---|---|---|
 | Foundation | Connector framework (read-only by default, rate-limited, resumable), one picture per host and person, case management, audit trail | Planned |
-| Connectors | 21 connectors: the organisation's 13 security tool families plus public vulnerability intelligence, threat-intel fusion, Jira, an ownership sheet, Sentinel and SIEM push | Planned |
+| Connectors | 20 connectors: the organisation's 13 security tool families plus public vulnerability intelligence, Jira, an ownership sheet, Sentinel and SIEM push | Planned |
 | Phishing investigation | Automatic analysis of reported e-mails, campaign scope, who clicked, impact, recommended remediation | Planned |
 | Incident management | Alert grouping, parallel enrichment, rule-based severity, MITRE mapping, recommended containment, ITSM tickets | Planned |
 | Vulnerability management | One finding per host and CVE, risk-based priority, owners, campaigns, verified fixes, time-bound exceptions | Planned |

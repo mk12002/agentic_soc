@@ -50,7 +50,7 @@ Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md) (diagram-level overview)
 ## 1. What the system is, and the constraints that shaped it
 
 **Purpose.** One investigation and automation layer over the security tools an organisation already runs. It pulls
-from 21 tools through their APIs and resolves every host and person to a single identity across them. On that
+from 20 tools through their APIs and resolves every host and person to a single identity across them. On that
 shared picture it runs three SOC workflows:
 - reported phishing
 - incident management
@@ -101,7 +101,7 @@ A cross-domain intelligence layer correlates across the workflows.
                 |  audit chain, access mgmt, crypto, retention, self-check,    |
                 |  jobs + scheduler                                            |
                 +--------------------------------------------------------------+
-                |  Connector SDK: 21 connectors, live (HTTP) or fake (fixtures)|
+                |  Connector SDK: 20 connectors, live (HTTP) or fake (fixtures)|
                 +--------------------------------------------------------------+
                 |  LLM gateway (optional): providers, redaction, grounding,    |
                 |  guardrails, breaker, budget, call log                       |
@@ -197,7 +197,7 @@ soc_platform/
     base.py              BaseConnector, TokenBucket, with_backoff, SyncRunner, Page, LookupResult
     http.py              Transport protocol; HttpTransport; FixtureTransport; auth strategies
     registry.py          discovery (modules + entry points), manifests, config, ConnectorRegistry
-    tools/*.py           one module per tool (21 connectors), shared helpers in _common.py / _microsoft.py
+    tools/*.py           one module per tool (20 connectors), shared helpers in _common.py / _microsoft.py
   core/
     schema.py            NormalizedRecord, EntityRef (canonical schema)
     models.py            ORM tables for the core; utcnow() (the platform clock); new_id()
@@ -272,7 +272,7 @@ no time; `ContextStore.ingest` stores a time more than 24 h ahead as now (vendor
 ### 5.2 Rate limits and retries
 
 - **`TokenBucket(rate_per_sec, burst)`** per connector (default 5/s, burst 10; tuned per tool under each vendor's
-  documented limits, for example 50/s for threat-intel fusion). Every outbound call is wrapped by
+  documented limits). Every outbound call is wrapped by
   `connector.call()`, which acquires a token. The bucket lives in the process, so each of N processes calling the
   tools takes 1/N of it (`SOC_CONNECTOR_RATE_SHARE`); a limiter shared across processes would need Redis or the
   database on every call.
@@ -302,7 +302,7 @@ same code:
   and can select fields from the request.
 - **`RecordingTransport`** (`connectors/recording.py`): wraps a live transport when `SOC_RECORD_FIXTURES_DIR` is set and
   writes each response, sanitised, as a replayable fixture (#43 in the decision log).
-- **`RoutingTransport`:** several upstreams behind one connector (threat-intel fusion).
+- **`RoutingTransport`:** several upstreams behind one connector (Entra's Graph and Azure Resource Manager).
 - **Auth strategies:**
   - `NoAuth`
   - `ApiKeyHeader`
@@ -362,7 +362,7 @@ same code:
   rules, its fixtures, its paging test and a switched-off config entry; `connector check` runs it through the shared
   conformance suite. The coverage test reads `PAGING_TESTED` from every `test_connector_<name>.py`.
 
-### 5.6 The 21 connectors
+### 5.6 The 20 connectors
 
 The Entra connector also reads each person's **Azure role assignments** (Owner, Contributor, User Access
 Administrator... on subscriptions or resource groups, directly or through a group) from Azure Resource Manager,
@@ -374,9 +374,10 @@ CrowdStrike Falcon, Defender for Endpoint, Defender for Office 365 (+ Exchange v
 falls back to the shared mailbox), Entra ID (+ Identity Protection), Defender for Identity (alerts and domain logon
 events through Graph), Cisco Umbrella, Thinkst Canary, Delinea Secret
 Server, Delinea Privilege Manager, Rapid7 InsightVM (API v3 or CSV export; plus its vulnerability exceptions), Wiz (GraphQL), NVD, FIRST EPSS,
-CISA KEV, threat-intel fusion, ServiceNow, Jira, CMDB CSV, Microsoft Sentinel, and the generic SIEM webhook.
-- **Threat-intel fusion** covers VirusTotal, AbuseIPDB, OTX, URLhaus, ThreatFox, MalwareBazaar, GreyNoise and
-  Shodan, with per-source attribution.
+CISA KEV, ServiceNow, Jira, CMDB CSV, Microsoft Sentinel, and the generic SIEM webhook.
+- **No outside indicator reputation.** The threat-intel fusion connector (VirusTotal, AbuseIPDB, OTX, URLhaus,
+  ThreatFox, MalwareBazaar, GreyNoise, Shodan) was removed (decision #120): indicators are judged by the
+  organisation's own tools - Umbrella's security categories for a domain, the EDR's determination for a file.
 - **The generic SIEM webhook** takes `POST /api/v1/ingest/alerts` with a configurable field map.
 
 What each pulls and does is tabled in PRESENTER_GUIDE.md §15.1; how each lines up with the organisation's data
@@ -575,20 +576,20 @@ runs. In-memory databases use `StaticPool` so every session sees the same data.
    - authentication failures
    - look-alike sender/URL domains (edit distance, homoglyphs, brand embedding)
    - link tricks, credential lures, urgency, bank-detail change
-   - risky attachments, threat-intel hits
+   - risky attachments
 
    Strong authentication or an internal authenticated sender subtract weight. The score is clamped to 0-1.
    **Verdicts:**
-   - malicious if ≥ 0.70, or ≥ 0.50 with malicious intel
+   - malicious if ≥ 0.70
    - suspicious if ≥ 0.35
    - spam if bulk or urgency without phishing signals
    - otherwise safe
 
    **The trained ML engine runs alongside it by default** (§21): `CompositeAnalyzer` asks both and fuses the two
    opinions. The heuristic is the fallback when the engine is not installed or fails.
-4. **Enrich.** Threat-intel fusion on up to 12 indicators (sorted, so the same e-mail always checks the same
-   ones). The indicators, and the 8 sources for each, are queried in parallel. A failed lookup is logged and the
-   source reported as unavailable, never as clean.
+4. **No outside reputation look-ups.** No indicator from the e-mail is sent to an outside reputation service
+   (decision #120); link domains are checked against the organisation's DNS security tool (who resolved them in
+   Umbrella, and Umbrella's security categories).
 5. **Investigate** (`agents/investigation.py`). The vendor lookups run **in parallel**, with results merged in a
    fixed order so the evidence is identical run to run (§16.2).
    - **Campaign.** Defender advanced hunting for similar messages (similarity threshold 0.5) gives recipients and
@@ -1301,7 +1302,6 @@ immediately.
 - **Parallel vulnerability intelligence.** The KEV catalogue, EPSS scores and every due NVD detail are fetched at
   once, then applied in CVE order. NVD without an API key simply queues on its rate budget.
 - **Parallel vendor lookups.** In one phishing analysis, these all run in parallel in bounded thread pools:
-  - the threat-intel indicators, and the 8 sources for each indicator
   - control reconciliation, alongside campaign scope and user impact (reconciliation is awaited first only when
     campaign scope depends on it: a "clean" verdict that the controls disagree on)
   - the DNS queries per domain
@@ -1412,7 +1412,8 @@ immediately.
 
 `soc_platform/domains/phishing/engine/` is an earlier, self-contained phishing analysis system. It runs **inside the
 platform by default** whenever its libraries (scikit-learn, XGBoost, LangGraph) are installed:
-- a seven-agent swarm: header, content NLP, URL, attachment/OCR, sandbox, threat intel, user behaviour
+- a seven-agent swarm: header, content NLP, URL, attachment/OCR, sandbox, threat intel, user behaviour (inside the
+  platform five run: the sandbox needs a detonation host, and the threat-intel agent is not run - decision #120)
 - a LangGraph decision graph (weighted scoring with a consensus boost), a counterfactual engine, MITRE mapping
 - RabbitMQ workers, Redis caching and a sandbox executor for detonation, when deployed as its own service
 - models verified by SHA-256 manifest before loading
@@ -1455,10 +1456,9 @@ Attribution: phishing corpus by Jose Nazario, https://monkey.org/~jose/phishing/
   (default `WARNING`). scikit-learn is pinned to 1.8.x, the version the models were saved with.
 
 **The platform feeds the models what they cannot see in the e-mail** (each measured before and after, below):
-- **Threat intel:** inside the platform the engine's own agent had no API keys and an empty local store, so it
-  scored every message 0. It now receives the platform's threat-intel fusion (8 sources, already queried by the
-  heuristic for the sender domain, link domains, attachment hashes and origin IP; `platform_threat_intel_result`):
-  malicious indicators score 0.8-1.0 by how many sources agree, suspicious 0.45, nothing found 0.
+- **Threat intel:** the engine's threat-intel agent is **not run** in the platform (decision #120). It used to
+  receive the platform's threat-intel fusion; with outside reputation services removed it would only read the
+  engine's local indicator list, so it is left out, like the sandbox below.
 - **User behaviour:** four of its seven inputs were defaults in this deployment (contact history "never", department
   "medium risk", business hours "always"). The platform now supplies them (`behavior_context`, passed as
   `payload["behavior_context"]` and read by the engine's feature contract): the recipient's delivered-mail history
@@ -1474,12 +1474,12 @@ Attribution: phishing corpus by Jose Nazario, https://monkey.org/~jose/phishing/
 model's measured reliability are kept on the case and shown on the case page (*Analysis*). Two safeguards send a
 case to an analyst as *suspicious* instead of declaring it malicious:
 - **Corroboration:** when the engine alone says malicious (the heuristic says safe or spam) and none of the reliable
-  models (header, URL, attachment, threat intel - `MODEL_RELIABILITY`) scores 0.5 or more, i.e. only the content and
+  models (header, URL, attachment - `MODEL_RELIABILITY`) scores 0.5 or more, i.e. only the content and
   user-behaviour models drove it.
 - **Authenticated sender:** when the engine alone calls a DMARC/DKIM-authenticated sender malicious below 0.85.
 
 Engine indicators that describe the agent's own state or an absence (`ml_header_model_used`, `urls_analyzed=2`,
-`virustotal_not_configured`, `no_attachments`, the content model's own label...) are not turned into evidence
+`google_safe_browsing_not_configured`, `no_attachments`, the content model's own label...) are not turned into evidence
 (`ENGINE_STATUS_NOTE`, checked against every indicator the agents emitted on the corpus).
 
 **Measured** (`scripts/eval_phishing.py --engine [--no-context]`: the built-in corpus plus the corpora of two
@@ -1503,7 +1503,6 @@ Each model on its own (separation: the chance a malicious message scores above a
 | Attachment | 1.00 on the 13 with attachments | ranks correctly but scores many malicious attachments below 0.5 |
 | Content | 0.88 → **0.99** with the new text classifier | phishing scored below 0.5: 7 → 0; still flags the genuine invoice |
 | User behaviour | 0.86 → **0.93** with real contact history | legitimate messages scored 0.5+: 3 → 0 |
-| Threat intel | 0.50 on this corpus | the intel sources know none of the corpus domains; contributes on known campaigns |
 | Sandbox | 0.40 (static fallback only) | not run without a detonation host |
 
 Read with care: the corpus is small and synthetic, the generated organisations reuse its base messages, and the
@@ -1514,11 +1513,11 @@ covers it. Next steps: retrain the content model on the client's reported mail o
 reported mail in shadow mode.
 
 **Tested in the platform** (`test_phishing_engine.py`, 13 tests): every in-platform agent answers inside the real
-pipeline; the genuine invoice is safe and phishing still caught with the platform's data; threat intel fed from the
-platform; sandbox off without a detonation host; both safeguards; status notes not cited; the behaviour features
+pipeline; the genuine invoice is safe and phishing still caught with the platform's data; the threat-intel agent
+not run; sandbox off without a detonation host; both safeguards; status notes not cited; the behaviour features
 use real history, department and arrival time; fallback when the engine fails; the setting.
 
-**Quality:** 205 engine tests. It is lint-clean under the repository's policy (resilience-boundary catch-alls
+**Quality:** 204 engine tests. It is lint-clean under the repository's policy (resilience-boundary catch-alls
 documented in `pyproject.toml`; silent `pass` handlers replaced with logging). Real bugs fixed during review:
 - a warning-banner action that reported success without changing the message (it now tags delivered mail, the only
   change Graph allows)
@@ -1691,7 +1690,7 @@ Operations detail: [OPERATIONS.md](OPERATIONS.md).
 | 26 | Notifications from findings, through configured HTTPS webhooks only, deduplicated per channel and severity | A separate alerting subsystem; e-mail; destinations per rule | One path for detection and operational alerts; no SSRF path; no spam from unchanged findings | Channel set is platform-wide (no per-team routing yet) |
 | 27 | Case ownership and append-only notes in the platform | Rely on the ITSM ticket for ownership | Analysts triage in the console; ownership must filter the queue; notes must be audit-grade | Two places a case can be discussed when a ticket exists (the ticket link is on the case) |
 | 28 | Global search with escaped `LIKE` over names and every tool identifier, scope-filtered per group | A search engine (OpenSearch); full-text indexes | No extra infrastructure; any identifier from any tool finds the entity; scope rules reused | Substring scans; fine to hundreds of thousands of rows, a search index is the next step beyond |
-| 30 | The trained ML engine on by default (when installed), fed with the platform's threat intel and mail-flow history, fused with the heuristic; a models-only alarm needs a reliable model to agree | Heuristic only; engine only as delivered | Measured: with the platform's data the engine stopped calling legitimate mail malicious, and the combination got every labelled message right | +1 s per e-mail in the background, ~10 s model load at start; the sandbox agent does not run without a detonation host |
+| 30 | The trained ML engine on by default (when installed), fed with the platform's mail-flow history, fused with the heuristic; a models-only alarm needs a reliable model to agree | Heuristic only; engine only as delivered | Measured: with the platform's data the engine stopped calling legitimate mail malicious, and the combination got every labelled message right | +1 s per e-mail in the background, ~10 s model load at start; the sandbox agent does not run without a detonation host |
 | 31 | Weekly per-plan follow-up, weekly reports as a job, risk register refreshed after every scan | Daily escalations; reports and register on demand only | The client's stated recurring workload; no daily nagging of platform teams | Reports land in Reports every week whether or not anyone reads them |
 | 33 | Content model: a compact TF-IDF + logistic-regression classifier trained on public data, replacing a 2-layer BERT | A larger transformer; the LLM as content analyser | Measured far better (hold-out 99 % vs 68 %; corpus 10/12 vs 7/12) at half the size, explainable by its words, no GPU; the LLM would let model output change verdicts (hard rule 7) and fail with the LLM off | Public legitimate mail is old; retrain on the client's mail when available |
 | 34 | Offline engine enforced on its live settings (every lookup switch off, every external credential cleared) | Environment variables only | The engine reads the project's .env itself; with import order against it, image attachments went to an Azure OCR service and URLs / hashes to public lookup services | A test blocks all network access and requires zero connection attempts |
@@ -1731,7 +1730,7 @@ Operations detail: [OPERATIONS.md](OPERATIONS.md).
 | 66 | Paging by offset (newest first, id tiebreak) for the case and approval lists | Keyset cursors | Lists are browsed a page at a time by people; offset is simple and correct with a total order | Deep offsets are slower; search and filters remain the way to a specific old case |
 | 67 | Irreversible action types are marked destructive (mail purge, password reset, secret rotation, confirm-compromised), so the policy never lets them run autonomously | Leave it to the policy document | The policy rule "destructive -> at most L3" existed but no action carried the flag, so a policy raising everything to L4 would have run them unattended - found while writing the client security review | They can still be promoted to L3 (a person approves); a test raises every action to L4 and checks exactly these four still wait |
 | 68 | Microsoft app registrations can authenticate with a certificate (RFC 7523 client assertion, `x5t`, 10-minute lifetime) as well as a secret | Secret only | Security reviews commonly require certificate credentials; no shared secret then leaves the platform | The PEM (key + certificate) is one vault-mounted secret, `<CONNECTOR>_CLIENT_CERTIFICATE_FILE` |
-| 69 | Internal indicators are never sent to outside threat-intelligence sources: private / reserved addresses, single-label and private-suffix host names, anything under `SOC_ORG_DOMAINS` | Send everything the case names | An incident's internal IP or a link to the organisation's own site would have been disclosed to VirusTotal, Shodan and others, with no reputation to gain | Such an indicator reads "not checked"; the check sits in `ThreatIntelConnector.enrich`, the one path every lookup takes |
+| 69 | (Superseded by #120: no indicator goes to an outside service at all.) Internal indicators are never sent to outside threat-intelligence sources: private / reserved addresses, single-label and private-suffix host names, anything under `SOC_ORG_DOMAINS` | Send everything the case names | An incident's internal IP or a link to the organisation's own site would have been disclosed to VirusTotal, Shodan and others, with no reputation to gain | Such an indicator reads "not checked"; the check sits in `ThreatIntelConnector.enrich`, the one path every lookup takes |
 | 70 | Defender for Identity read through Microsoft Graph (alerts_v2 + `IdentityLogonEvents` hunting), people linked by the on-premises SID | A separate Defender for Identity API; join people on account names | One Graph app registration pattern for every Microsoft connector; the SID is what the directory itself maps (`onPremisesSecurityIdentifier`), so the link is a directory fact, not a guess | Logon events are evidence only (no risk factor); the domain controller stays an attribute, so a host known only by name never becomes an asset |
 | 71 | A hunting stream continues within a sync from the exact newest time; the overlap applies only between syncs | Reuse the watermark's overlap for every call | With the 30-minute overlap on every call, a busy stream re-read its first rows and stalled | Boundary rows are read twice and ignored (idempotent by ReportId); more rows than a page at one second still stop that sync early |
 | 72 | Application consent after a phishing click is a correlation rule that asks for verification | Treat consent as compromise; ignore consent | The handoff's PHISH-02 asks to flag risky consent without inferring compromise; consent alone is routine | Window: from the click to 7 days after; failed consents and consents before the click are ignored |
@@ -1740,7 +1739,7 @@ Operations detail: [OPERATIONS.md](OPERATIONS.md).
 | 75 | Admin accounts link to their owner only through an approved map (`account_owners`) | Infer the owner from the name (`adm-jane`) | A name is not proof, and shared admin accounts have no single owner (handoff privileged-identity rule) | The admin account stays its own identity; the owner is an extra reference on each event |
 | 76 | A fourth test estate built to the data handoff workbook's rules (`--handoff`): `example.invalid`, RFC 5737 addresses, the workbook's scenarios, >= 1,000 events at 80-95 % benign with 1-3 % replays | Rename the presenter demo to the workbook's naming | The demo is the presenter storyline whose figures the guides quote; a separate estate lets every multi-estate test and the scenario tests run on workbook-conformant data | Volume and benign share are measured through the connectors' own parsers (`estate_profile.py`), not counted from the generator |
 | 77 | Entra directory audits are synced with the alerts; other activity streams stay on demand | Sync every stream on a schedule | Directory changes are few and carry security decisions (role grants, application consent); sign-ins, DNS and domain logons are large and are read per investigation | Defender for Identity logons got a per-person / per-address look-up |
-| 78 | Documentation address ranges (RFC 5737 / RFC 3849) count as outside addresses for threat intelligence | Treat them as private, as Python does | They belong to no organisation, so a look-up discloses nothing; synthetic estates use them for attacker addresses | Real private ranges are still withheld |
+| 78 | (Superseded by #120.) Documentation address ranges (RFC 5737 / RFC 3849) count as outside addresses for threat intelligence | Treat them as private, as Python does | They belong to no organisation, so a look-up discloses nothing; synthetic estates use them for attacker addresses | Real private ranges are still withheld |
 | 79 | A dependency lock and a CycloneDX SBOM generated from the installed closure, no extra tool | pip-tools / cyclonedx-py as new dependencies | Reproducible builds and a component inventory with nothing new to trust; deterministic output | The lock is resolved on one OS: `check` compares shared packages' versions; the container build uses it as constraints |
 | 80 | CI (GitHub Actions) runs the commit gates, both test suites, the SBOM and a Trivy image scan on every push | Gates on the developer's machine only | A gate that only runs locally can be skipped; a build record is evidence for security reviews | The confidential-name pattern is a repository secret, never in the workflow |
 | 81 | A `*_FILE` secret that points at a missing or empty file is a configuration error | Fall back to the plain variable silently | A mistyped vault mount left the secret empty with no message | Checked by `config check`, which `serve` runs before starting |
@@ -1782,6 +1781,7 @@ Operations detail: [OPERATIONS.md](OPERATIONS.md).
 | 117 | **Python 3.13** is the Windows hosts' runtime; the container image stays on 3.11 | 3.11 on Windows; 3.14 now | python.org publishes Windows installers only while a version receives bug fixes: 3.11's last is 3.11.9 (April 2024), so a Windows host on 3.11 cannot get Python security fixes; 3.13 is supported by every locked package and was asked for | 3.13 itself became security-fix-only on 2026-10-25 (3.13.17 is its last Windows installer): moving the hosts to 3.14 is the next runtime upgrade |
 | 118 | Optional capabilities are **probed and reported** (`core/capabilities.py`): each is ok, off by a setting, not installed, or broken - installed but unable to load - and a broken one degrades `/health` (signed in), shows in the console's top bar and on Integrations, in `config check`, as `soc_capability_ok` and as a notified high finding | Swallowing a failed import and logging a warning (what the code did) | A missing system library (libzbar, OpenMP) switched QR decoding and the ML engine off with one log line, and analysis quietly carried on without them. "Not installed" is a deployment choice and stays quiet; "installed but cannot load" is a fault and must be loud | Probes run once per process (an import that failed fails the same way until a restart); each replica reports its own host |
 | 119 | **Needs immediate attention** (`api/urgent.py`): a strip at the top of the Overview and the executive view, from fixed rules - recent (24 h) unowned critical incident / phishing cases, high ones only with an urgency signal from the risk engine's own factors, and unacknowledged attack findings - one item per attack story, leaving only when taken, decided or acknowledged | A model-ranked "top threats" list; every high case; Entra-only geography; a per-user baseline of hours and countries | The platform already detects these signals (deception, risky sign-ins with their country, privileged access after compromise); what was missing was a place that cannot be missed. Rules keep it explainable and stable (AI never decides urgency); high-only-with-a-signal and story grouping keep it short enough to be acted on | Option (b), a per-user baseline of usual hours and countries, needs sign-ins synced on a schedule (today they are read during investigations) - deferred; `pickup` times show whether the strip shortens the time to an owner |
+| 120 | **No outside indicator-reputation service.** The threat-intel fusion connector (VirusTotal, AbuseIPDB, AlienVault OTX, URLhaus, ThreatFox, MalwareBazaar, GreyNoise, Shodan) was removed, and so were the ML engine's own look-ups and feed downloads for those services, their settings, and the rows harvested from them in the engine's local indicator list; inside the platform the engine's threat-intel agent is not run. A domain to block is one Umbrella puts in a security category, a file one the EDR determines is malware | Keep the connector opt-in per source | The organisation does not want its indicators sent to, or verdicts taken from, those services; the decision is enforced by `test_no_outside_indicator_reputation_service_is_used`, which fails if a manifest, setting or code path names them again | Measured on the demo: 34 actions awaiting approval instead of 37 - the Tor exit address and two URLs on the phishing domain are no longer proposed for blocking (the domain itself still is, at DNS and on endpoints, and the payload hash on Defender's "Malware" determination); verdicts, severities, confidence and insights unchanged. The engine's URL model was trained earlier on public data that included URLhaus URLs; it was not retrained |
 ---
 
 ## 26. Known limitations and trade-offs

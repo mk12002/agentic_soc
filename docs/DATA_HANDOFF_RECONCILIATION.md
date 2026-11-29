@@ -16,8 +16,10 @@ investigation for the hosts, people and indicators of a case, not bulk-ingested 
 
 ## 1. Connector scope (sheet "Connector Scope Reconcile")
 
-The workbook counts **13 commercial tool families** and **21 integration rows**. The platform has **21 connectors**:
-one per tool family (Delinea counts as two products, as in the workbook) and 8 feeds / interfaces.
+The workbook counts **13 commercial tool families** and **21 integration rows**. The platform has **20 connectors**:
+one per tool family (Delinea counts as two products, as in the workbook) and 7 feeds / interfaces.
+There is no indicator-reputation connector: outside services (VirusTotal, AbuseIPDB, OTX, URLhaus, ThreatFox,
+MalwareBazaar, GreyNoise, Shodan) are not used; domains and files are judged by Umbrella and the EDRs.
 
 | Workbook row | Connector | Notes |
 |---|---|---|
@@ -37,7 +39,6 @@ one per tool family (Delinea counts as two products, as in the workbook) and 8 f
 | NVD | `nvd` | CVE metadata |
 | EPSS | `epss` | exploit probability |
 | CISA KEV | `cisa_kev` | known exploited vulnerabilities |
-| Threat intelligence fusion | `threat_intel` | 8 sources, each opt-in; internal indicators never sent out |
 | Jira | `jira` | alternative to ServiceNow |
 | Ownership CSV | `cmdb_csv` | fallback ownership source |
 | Ownership mapping upload | console (`core/ownership.py`) | cloud resources and hosts the CMDB does not hold (Wiz above all): resource / subscription -> team |

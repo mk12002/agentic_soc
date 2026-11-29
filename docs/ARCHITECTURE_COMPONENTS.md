@@ -17,7 +17,7 @@ platform and dev-VM technical diagrams), `ENGINEERING.md` (every design decision
   - *Left:* services the client already runs, which the platform uses.
   - *Centre:* the platform itself, top to bottom: containers, the request pipeline, the workflow domains and
     intelligence, the shared core services, the model and integration frameworks, then storage.
-  - *Right:* the 21 connectors, each with how it signs in and the vendor endpoints it reads (R) or writes (W).
+  - *Right:* the 20 connectors, each with how it signs in and the vendor endpoints it reads (R) or writes (W).
 - **Colours.**
   - Blue: platform code.
   - Green: the deployment units.
@@ -164,7 +164,7 @@ Rules every call follows:
 | Blob store (`core/blobstore.py`) | Reported `.eml` files, generated reports and evidence packs (raw vendor payloads when enabled). `SOC_BLOB_STORE=database`: rows in `blobs`, every replica reads them, covered by the database's HA and backups. `file`: `SOC_RAW_PAYLOAD_DIR` / `SOC_REPORT_OUTPUT_DIR`, files written with 0600 permissions. Encrypted with Fernet (`SOC_DATA_KEY`) either way. |
 | Configuration + artefacts | `config/connectors.yaml` (secrets only as `${VAR}` references), `suppliers.yaml`, `sanctioned_services.yaml`, and `artifacts/phishing/models/` (the trained models, used offline). |
 
-### 2.9 The 21 connectors (right zone)
+### 2.9 The 20 connectors (right zone)
 
 Each tool gets its own least-privilege identity. R means read, W means write. Every W goes only through
 `ActionService`.
@@ -192,7 +192,6 @@ Each tool gets its own least-privilege identity. R means read, W means write. Ev
 | NIST NVD | Optional API key | `/rest/json/cves/2.0` (sends CVE ids only) | - |
 | FIRST EPSS | None | `api.first.org/data/v1/epss` | - |
 | CISA KEV | None | `known_exploited_vulnerabilities.json` | - |
-| Threat-intel fusion | Per-source API key (opt-in) | VirusTotal v3, AbuseIPDB, OTX, URLhaus, ThreatFox, MalwareBazaar, GreyNoise, Shodan | - (internal addresses and the organisation's own domains are never sent) |
 
 Every connector also has **fake mode**: vendor-shaped fixtures run through the same parsing code, so the whole
 platform runs with no tenant access.
@@ -274,7 +273,7 @@ The access-log row and audit event carry the request's trace id (flow A).
    severity, then:
    - a deception hit sets it to critical;
    - KEV exposure on the host raises it one step;
-   - three or more corroborating dimensions (endpoint, identity, DNS, deception, threat intel, privileged access,
+   - three or more corroborating dimensions (endpoint, identity, DNS, deception, privileged access,
      exposure) raise it to at least high;
    - confidence grows with the number of dimensions, capped at 0.95.
 
@@ -422,7 +421,7 @@ The access-log row and audit event carry the request's trace id (flow A).
 | Only authenticated, in-scope callers | `current_user` + `need(Perm, domain)`; out-of-scope records answer 404 |
 | Nothing changes a tool without approval by default | `ActionService` is the only write path; `PolicyEngine.decide` default L2; stage ceilings; four-eyes |
 | The model never decides | Figures and verdicts come from code; the gateway drops uncited claims and figures not in the evidence; identical behaviour with the model off |
-| Internal identities do not leave | `Redactor` pseudonymisation; threat-intel lookups withhold internal addresses and own domains; NVD gets CVE ids only |
+| Internal identities do not leave | `Redactor` pseudonymisation; no indicator goes to an outside reputation service; NVD gets CVE ids only |
 | No secrets in code or configuration | Key Vault files (`<NAME>_FILE`); `${VAR}` references only; pre-commit scan and gitleaks in CI |
 | Tamper evidence | Hash-chained `audit_log`, checked by `/health` and the self-check; append-only trigger and grants; heads anchored in the log platform |
 | Data at rest | Fernet on raw payloads and reports (unsealed data refused in prod); PostgreSQL storage encryption from the client's platform |

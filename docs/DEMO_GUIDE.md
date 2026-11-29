@@ -4,7 +4,7 @@ The word-for-word script is [LIVE_DEMO_20MIN.md](LIVE_DEMO_20MIN.md), and the de
 [LIVE_DEMO_NOTES.md](LIVE_DEMO_NOTES.md). This page is the short version.
 
 A 25-minute walkthrough of the platform on the built-in scenario (fixture mode: realistic, vendor-shaped data from
-21 tools about one fictional organisation, `acme-demo.com`). Everything shown is computed live by the platform.
+20 tools about one fictional organisation, `acme-demo.com`). Everything shown is computed live by the platform.
 
 ## What a demo proves, and what it does not
 

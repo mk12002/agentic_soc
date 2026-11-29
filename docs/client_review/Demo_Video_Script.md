@@ -73,8 +73,8 @@ correlation, score, severity and recommendation was computed by the platform fro
 > and the conclusion written by hand at the end.
 >
 > The CyberDome platform is one investigation and automation layer over the tools you already own. It does not
-> replace them. It connects to twenty-one of them - email security, EDR, identity, DNS, deception, privileged access,
-> vulnerability scanners, threat intelligence, ITSM and SIEM - and does the gathering for the analyst.
+> replace them. It connects to twenty of them - email security, EDR, identity, DNS, deception, privileged access,
+> vulnerability scanners, vulnerability intelligence, ITSM and SIEM - and does the gathering for the analyst.
 >
 > Three rules run through everything you'll see. First, every figure, score, verdict and severity is computed in code
 > - the same evidence always gives the same answer. Second, the AI only explains: it writes from evidence it is
@@ -82,7 +82,7 @@ correlation, score, severity and recommendation was computed by the platform fro
 > a security tool until a person approves it.
 >
 > People sign in with Entra ID and MFA; their role and domain decide what they see and what they may approve. This is
-> a fictional company, Acme, with sample data from all twenty-one tools, read through exactly the code that reads
+> a fictional company, Acme, with sample data from all twenty tools, read through exactly the code that reads
 > the real tools.
 
 ---
@@ -187,7 +187,7 @@ decision*, *Analyst notes*, *Timeline*, *Audit trail*.
 > One employee reported this e-mail with the report button. Taking the case assigns it to me, on record.
 >
 > The verdict comes from two independent analyses inside the platform. Trained machine-learning models score each
-> part of the e-mail - the headers, the text, the links, attachments, threat intelligence on its indicators, and how
+> part of the e-mail - the headers, the text, the links, attachments, and how
 > unusual it is for the recipient. Alongside them, fixed rules check authentication and known patterns. The more
 > severe verdict wins, and the panel shows each model's score and how reliable it is. The models run offline: no
 > e-mail content leaves the platform, and no link from an e-mail is ever opened.
@@ -285,9 +285,9 @@ actions (3)*.
 > attack is one case, not twenty alerts.
 >
 > Each incident is enriched automatically. For every host, user, address and hash, every relevant tool is queried in
-> parallel - twelve sources here - under a time limit, with results cached so the same look-up isn't repeated. If a
+> parallel under a time limit, with results cached so the same look-up isn't repeated. If a
 > tool doesn't answer in time, the case says that source was unavailable; it is never treated as "nothing found".
-> Internal addresses and the organisation's own domains are never sent to outside intelligence services.
+> Nothing is sent to outside intelligence services: a domain or a file is judged by your own tools.
 >
 > Severity is computed by fixed rules, and the case shows every rule that applied. The tool rated this alert medium.
 > The server carries a vulnerability on the CISA known-exploited list - that raises it one level. The server is

@@ -1,6 +1,6 @@
 # Test report - CyberDome platform
 
-Date: 2026-11-26 (rounds 15-39; earlier rounds 2026-09-24 to 2026-09-30) · Environment: Windows 11, Python 3.11.9 and 3.13.17, CPU only · Branch: `main`
+Date: 2026-11-29 (rounds 15-40; earlier rounds 2026-09-24 to 2026-09-30) · Environment: Windows 11, Python 3.11.9 and 3.13.17, CPU only · Branch: `main`
 
 This report covers what was tested, on what data, what was found, what was fixed, and what can
 **not** be claimed yet. Accuracy figures below come from synthetic or public data; they are design
@@ -8,7 +8,34 @@ evidence, not a statement of performance in the client's environment. That is me
 the client's own analyst dispositions (PH-T08, NFR-15), which the platform records automatically
 (`/api/v1/metrics/shadow`).
 
-## 0. Round 39 (2026-11-26) - latest results: platform capabilities, Needs immediate attention
+## 0. Round 40 (2026-11-29) - latest results: no outside indicator-reputation service
+
+Aim: remove every use of VirusTotal, AbuseIPDB, AlienVault OTX, URLhaus, ThreatFox, MalwareBazaar, GreyNoise and
+Shodan, and keep every workflow working; the dev sign-in no longer asks an analyst for a data scope.
+
+**What changed.** The `threat_intel` connector, its fixtures, settings and builder are gone (20 connectors). The
+phishing heuristic and the incident severity no longer have a threat-intel factor; the ML engine's threat-intel agent
+is not run in the platform and its outside harvesters / scorers were removed; vendor-sourced rows were removed from
+the engine's indicator store and reference list. A domain is now judged by Umbrella's security categories and a
+file by the EDR's own determination; these drive the incident's block recommendations (decision #120).
+`test_no_outside_indicator_reputation_service_is_used` keeps the services out.
+
+**Measured effect.** Demo: 7 phishing + 3 incident cases, 6 open vulnerabilities, **34 approvals** (was 37: the
+incident no longer proposes blocking one IP address and two URLs; its domain and payload hash are still blocked);
+verdicts, severities and confidence unchanged; the same with the ML engine on. `scripts/eval_phishing.py --engine` on
+the 46 labelled messages with platform context: heuristic 28/28 detected, engine 25/28, combined 28/28 and 46/46
+exact; 0 legitimate messages called malicious by any backend.
+
+**Counts.** 1101 collected. SQLite on Python 3.11: **1082 passed, 19 skipped, 0 failed** (41 min); the files changed
+after it re-run: 179 passed, 3 skipped. PostgreSQL 16: **1079 passed, 22 skipped, 0 failed** (1 h 41 min). Phishing
+ML engine: 204 passed, 2 skipped (the outside-service live test was removed with the services). Feature verification
+with `--browser --engine --live --llm`: **115 of 115**; browser tour with the live model, 0 problems. ruff, bandit,
+pip-audit, supply-chain check and the pre-commit scan clean.
+
+**Not claimed.** The URL model was trained earlier on data that included URLhaus; it was not retrained (the owner
+accepted it as is).
+
+## 0a. Round 39 (2026-11-26): platform capabilities, Needs immediate attention
 
 Aim: a missing system library must never again switch a capability off with only a log warning, and a recent
 serious case nobody owns must be visible on the first screen (Overview and the executive view).

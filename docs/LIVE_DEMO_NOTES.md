@@ -106,7 +106,7 @@ AI gathers and explains, code computes every figure and verdict, and a person ap
 **What it is not:** it does not replace the SIEM, the SOAR or the EDR. It sits on top of them and calls their APIs.
 
 **Scale of what was built.** Use these if asked "how much is there?":
-- 21 connectors
+- 20 connectors
 - 3 workflow domains (phishing, incident, vulnerability) plus an intelligence layer
 - 13 correlation rules plus 4 operational alerts
 - 26 action types in the catalogue
@@ -115,7 +115,7 @@ AI gathers and explains, code computes every figure and verdict, and a person ap
 - 56 ATT&CK techniques in the coverage model
 - 11 scheduled jobs
 - 14 self-checks
-- 1060 platform tests on SQLite, 1055 on PostgreSQL, and 205 phishing-engine tests
+- 1082 platform tests on SQLite, 1079 on PostgreSQL, and 204 phishing-engine tests
 
 **Say these limits first, before anyone asks.** It buys credibility.
 1. It has not yet run against a real tenant. Every connector is built to the vendor's documented API and is
@@ -153,7 +153,7 @@ Four groups:
   - Vulnerabilities and Cloud posture need the vulnerability domain.
   - Shadow IT needs the incident domain (DNS is incident telemetry).
   - A phishing-only analyst simply doesn't see the other pages, and the API answers *404 not found* for their data.
-- **The badge on Approvals** is the count of actions waiting for a decision (37 in the demo), refreshed on every screen change.
+- **The badge on Approvals** is the count of actions waiting for a decision (34 in the demo), refreshed on every screen change.
 - **The footer** shows your roles, your data scope and *All times UTC*. Every timestamp on every page is UTC.
 
 ### Top bar
@@ -181,8 +181,8 @@ records."*
 | Section | What it shows | How it is made | Demo |
 |---|---|---|---|
 | **Open cases** | Open cases, split by domain | Count of cases not closed | **8** (Incident 3 · Phishing 5) - 2 of the 10 were auto-closed |
-| **Awaiting approval** | Actions waiting for a person; links to the queue | Recommended + pending-approval actions | **37** (highlighted) |
-| **Automation rate** | Share of actions that ran under the policy without a person | autonomous ÷ actions in the window | **0 %** - "0 of 37 actions ran under policy" |
+| **Awaiting approval** | Actions waiting for a person; links to the queue | Recommended + pending-approval actions | **34** (highlighted) |
+| **Automation rate** | Share of actions that ran under the policy without a person | autonomous ÷ actions in the window | **0 %** - "0 of 34 actions ran under policy" |
 | **Median time to close** | Median time from opening to closing a case in the window | From the cases' own timestamps | **1 min** - only the 2 auto-closed reports have closed |
 | **Open insights** | Open correlated findings, by severity | Count of open insights | **20** (critical 14 · high 3 · medium 3) |
 | **Open vulnerabilities** | Open host + CVE findings; how many are past their deadline; how many are internet-exposed | Vulnerability service | **6** - "6 past SLA · 3 exposed" (highlighted) |
@@ -401,15 +401,15 @@ Open **Reported: Action required: your password expires today**.
   **T1656** impersonation, **T1078** valid accounts. They come from vendor alert metadata plus fixed evidence rules.
 
 **Analysis** (phishing only). Two independent verdicts side by side:
-- **ML models:** verdict + score. Seven trained models, one per e-mail component: header, content (a text
-  classifier), URLs, attachments, sandbox, threat intel, user behaviour. Each has a score bar and a reliability tag
+- **ML models:** verdict + score. Trained models, one per e-mail component: header, content (a text
+  classifier), URLs, attachments, user behaviour (and the sandbox, only with a detonation host). Each has a score bar and a reliability tag
   (hover it for the measured note).
 - **Rules:** verdict + score. Fixed, named, weighted signals: look-alike domains, DMARC/DKIM/SPF failures, credential
-  lure, urgency, bank-detail change, threat-intel hits. Strong authentication subtracts.
+  lure, urgency, bank-detail change. Strong authentication subtracts.
 - **The more severe verdict counts.** *Confirmed by* lists the models that agreed. *Did not answer* lists any that
   failed. The fusion note explains special handling.
 - **Special handling:** the content and user-behaviour models may not decide alone. A models-only alarm on a properly
-  authenticated sender needs the header, URL, attachment or threat-intel model, or the rules, to agree. Otherwise the
+  authenticated sender needs the header, URL or attachment model, or the rules, to agree. Otherwise the
   case goes to an analyst as *suspicious*.
 - **The sandbox model** runs only with an isolated detonation host configured. It is not part of the demo.
 
@@ -458,7 +458,8 @@ Open **Reported: Action required: your password expires today**.
   all network access and requires zero connection attempts. The AI narrative (if on) gets only the evidence, with
   identities pseudonymised, sent only to the approved endpoint.
 - **"Do you click the links?"** No. Nothing ever fetches a URL taken from an e-mail, so there is no SSRF surface. URL
-  verdicts come from threat intelligence and from the URL's structure.
+  verdicts come from the URL model, the URL's structure and the organisation's DNS security tool (Umbrella's
+  categories); no outside reputation service is asked.
 - **"How accurate are the models?"**
   - On 46 labelled test messages: the models alone caught 89 % with no false alarms; combined with the rules, 100 %,
     with every verdict exactly right.
@@ -491,7 +492,7 @@ from web server** and the **Deception alert**.
 2. **A decoy touched** (deception hit) → **raised to critical**. Decoys have no business use.
 3. **A host in the case carries a CISA KEV vulnerability** → **one level up**.
 4. **That host is internet-facing or business-critical** (from the CMDB) → **at least high**.
-5. **Three or more corroborating areas** (deception, identity, privileged access, endpoint, threat intel, DNS,
+5. **Three or more corroborating areas** (deception, identity, privileged access, endpoint, DNS,
    exposure) → **at least high**.
 6. **Confidence** = 35 % + 10 % per corroborating area, at most 95 %.
 7. **Verdict:** *true positive* when severity ≥ high **and** confidence ≥ 60 %. *Needs review* when severity is
@@ -503,7 +504,7 @@ from web server** and the **Deception alert**.
 |---|---|---|---|
 | Exchange exploitation attempt blocked | medium | KEV on db01 → high; db01 business-critical → at least high; 2 areas (endpoint, exposure) | **high, 55 %, needs review**. MITRE T1190 |
 | Unusual outbound connection from web server | **low** | KEV (Log4Shell) → medium; web01 internet-facing **and** business-critical → at least high; 2 areas | **high, 55 %, needs review** |
-| Deception alert: PowerShell... | critical | decoy touched; risky sign-in, mailbox rule, privileged credential access, malicious intel, destination reached; 7 areas | **critical, 95 %, true positive**. 9 MITRE techniques (T1039, T1059.001, T1078, T1087.002, T1098.005, T1105, T1114.003, T1555, T1566.002) |
+| Deception alert: PowerShell... | critical | decoy touched; risky sign-in, mailbox rule, privileged credential access, destination reached; 6 areas | **critical, 95 %, true positive**. 9 MITRE techniques (T1039, T1059.001, T1078, T1087.002, T1098.005, T1105, T1114.003, T1555, T1566.002) |
 
 **Say:** *"The same low alert on a patched laptop would stay low. On an internet-facing, unpatched, business-critical
 server it's high - and the platform knows that because it holds the vulnerability and CMDB data too."*
@@ -513,8 +514,8 @@ server it's high - and the platform knows that because it holds the vulnerabilit
   honest that a person should look. It still recommends containment.
 - **"What if two tools disagree - one closed the alert as a false positive?"** The case shows the conflict and holds
   every action for a person.
-- **"Do internal IPs go to VirusTotal-style services?"** No. Internal addresses and the organisation's own domains
-  are never sent to outside threat-intelligence services. The evidence says so ("not sent to outside sources").
+- **"Do our indicators go to VirusTotal-style services?"** No. The platform uses no outside reputation service at
+  all: a domain is judged by Umbrella's security categories, a file by the EDR's own determination.
 - **"Where does MITRE come from?"** Vendor alert metadata, plus fixed rules on evidence. For example: a decoy touched
   → T1039, a mail forwarding rule → T1114.003, a risky sign-in → T1078, a vault secret copied → T1555.
 
@@ -779,7 +780,7 @@ how fast clicks are contained.
 - **Buttons:** **Pull reporting mailbox** (same as on Cases) and **Supplier risk**.
 
 ### The verdict thresholds (rules)
-- **malicious** ≥ 0.70, or ≥ 0.50 with threat intel saying malicious
+- **malicious** ≥ 0.70
 - **suspicious** ≥ 0.35
 - **spam:** bulk or urgency without phishing signals
 - otherwise **safe**
@@ -1052,7 +1053,7 @@ a live stage runs the preflight automatically.
 Asks for a reason, then stops the tool syncing and offering actions **at once**. Switching it back on needs an
 approved change.
 
-### The 21 connectors
+### The 20 connectors
 
 | Category | Tools |
 |---|---|
@@ -1063,7 +1064,7 @@ approved change.
 | Deception | Thinkst Canary |
 | PAM | Delinea Secret Server, Delinea Privilege Manager |
 | Vulnerability / cloud | Rapid7 InsightVM, Wiz |
-| Intel | NVD, FIRST EPSS, CISA KEV, threat-intel fusion (8 sources) |
+| Vulnerability intel | NVD, FIRST EPSS, CISA KEV |
 | ITSM / CMDB | ServiceNow, Jira, ownership CSV |
 | SIEM | Microsoft Sentinel, generic SIEM/SOAR webhook |
 
@@ -1624,7 +1625,7 @@ The typed text is always treated literally (no injection).
 - The organisation's own volumes are first seen in its environment.
 
 **"How was it tested?"**
-- 1060 platform tests (SQLite, with PostgreSQL's rules enforced) and 1055 on PostgreSQL; 205 engine tests.
+- 1082 platform tests (SQLite, with PostgreSQL's rules enforced) and 1079 on PostgreSQL; 204 engine tests.
 - 115 of 115 features verified feature by feature.
 - 24 penetration tests and 11 fuzzing properties.
 - Time-travel tests (0 / 45 / 400 days).
@@ -1653,7 +1654,7 @@ The typed text is always treated literally (no injection).
 | Risk score | 100 × (1 − e^(−points/60)); half-life 7 d; open exposure / incidents don't decay; bands 80 / 60 / 30 |
 | Vulnerability priority | 0.30·CVSS/10 + 0.25·EPSS + 0.20 KEV + 0.10 exposed + 0.15·criticality; P1 ≥ 0.65 or KEV + exposed; P2 ≥ 0.45; P3 ≥ 0.25 |
 | Vulnerability SLA | P1 7 d · P2 15 d · P3 30 d · P4 90 d, from first seen |
-| Phishing verdict | malicious ≥ 0.70 (≥ 0.50 with malicious intel); suspicious ≥ 0.35; auto-close ≥ 0.7 confidence; 10 % QA sample |
+| Phishing verdict | malicious ≥ 0.70; suspicious ≥ 0.35; auto-close ≥ 0.7 confidence; 10 % QA sample |
 | Incident severity | tool's rating → decoy = critical → KEV +1 → exposed / critical host with KEV ≥ high → 3+ areas ≥ high |
 | Incident confidence | 35 % + 10 % per area, max 95 %; true positive = ≥ high and ≥ 60 % |
 | Entity resolution | auto ≥ 0.85 with a 0.1 margin; review queue ≥ 0.55 |

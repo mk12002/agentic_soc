@@ -35,7 +35,7 @@
 
 CyberDome is an **AI-assisted investigation and automation layer for a security operations centre (SOC)**. It is deployed **inside the &lt;client&gt;'s own environment** - on **Windows Server hosts** (the agreed hosting; Kubernetes or container hosts remain possible), with the &lt;client&gt;'s PostgreSQL database and vault - and sits on top of the security tools the &lt;client&gt; already owns. It is not a SaaS service and is not operated by the &lt;delivery team&gt;.
 
-- **What it does.** It reads from 21 tool integrations (EDR, e-mail security, identity, DNS, deception, privileged access, vulnerability scanners, cloud posture, ITSM / CMDB, SIEM, public vulnerability intelligence, threat intelligence), resolves every record to one host or one person, and runs three workflows on that shared picture: **reported phishing**, **incident management** and **vulnerability management**. A cross-domain intelligence layer adds explainable risk per person and host, 13 correlation rules, a reconstructed attack story per case, an analyst assistant, reports and a **CISO executive view**.
+- **What it does.** It reads from 20 tool integrations (EDR, e-mail security, identity, DNS, deception, privileged access, vulnerability scanners, cloud posture, ITSM / CMDB, SIEM, public vulnerability intelligence), resolves every record to one host or one person, and runs three workflows on that shared picture: **reported phishing**, **incident management** and **vulnerability management**. A cross-domain intelligence layer adds explainable risk per person and host, 13 correlation rules, a reconstructed attack story per case, an analyst assistant, reports and a **CISO executive view**.
 - **Agents recommend; people decide.** Specialised agents collect, resolve, investigate, score and plan a response. Every write to a security tool is an *action request* governed by a versioned autonomy policy whose default for every action type is **recommend**: a person approves each action. High-impact actions need two different people. A durable kill switch stops all autonomous execution at once.
 - **The AI never decides.** Every figure, verdict, score, priority and recommended action is computed in code and is identical with the language model switched on, off, or on another vendor. An optional LLM - the &lt;client&gt;'s own AI platform through its SDK and a service account, or an approved API provider - only writes narrative, must cite the evidence it was given, and has statements with unsupported figures removed before anyone reads them. Identities are pseudonymised before any prompt leaves the platform.
 - **Built for review.** Hash-chained audit log, step-up MFA, role- and domain-scoped access in the user's own context, per-tool least-privilege service identities, encryption of stored content, hash-locked dependencies, signed-image pipeline, SBOM, and an automated security and penetration suite run on every build.
@@ -74,7 +74,7 @@ The platform includes a **value scorecard** that measures each benefit against a
 
 | Area | Capability | Status |
 |---|---|---|
-| Foundation | 21 connectors (read by default, rate-limited, resumable, vendor paging, token refresh, throttling) | Implemented - validation against the &lt;client&gt;'s tenants in the PoC |
+| Foundation | 20 connectors (read by default, rate-limited, resumable, vendor paging, token refresh, throttling) | Implemented - validation against the &lt;client&gt;'s tenants in the PoC |
 | Foundation | Fixture mode for every connector (vendor-shaped data through the same parsing code) | Implemented |
 | Foundation | Entity resolution: one host / one person across tools, analyst review queue for unsure matches | Implemented |
 | Foundation | Cases, evidence with provenance and deep links, notes, ownership, global search | Implemented |
@@ -137,7 +137,7 @@ The platform includes a **value scorecard** that measures each benefit against a
 | CyberDome platform | Ingests from the tools, resolves entities, runs the three workflows and the intelligence layer, presents cases and recommendations, executes approved actions, records everything in a tamper-evident audit chain |
 | Security tools | Read through their documented APIs with a dedicated, least-privilege service identity per tool; written to only for action types the &lt;client&gt; approves |
 | &lt;client&gt; services | Entra ID, vault, SIEM / log platform, monitoring, optional Teams / Slack, the &lt;client&gt;'s AI platform |
-| Public intelligence | NIST NVD, FIRST EPSS, CISA KEV (CVE identifiers only); optional threat-intelligence sources, each enabled by the &lt;client&gt; |
+| Public intelligence | NIST NVD, FIRST EPSS, CISA KEV (CVE identifiers only); no outside threat-intelligence (indicator reputation) service |
 
 ### 5.2 Components and layers
 
@@ -151,7 +151,7 @@ Dependencies point one way only: API -> intelligence -> workflow domains -> core
 | Intelligence | Risk engine, correlation rules, attack story, analyst assistant, situation brief, executive view, Dome Score, ATT&CK coverage, shadow IT, drift, report builder, compliance pack | Cross-domain analysis; every figure computed in code |
 | Workflow domains | Phishing, incident, vulnerability (with cloud posture) | Case building, enrichment, deterministic scoring, recommendations |
 | Core services | Context store and entity resolution, cases and evidence, enrichment orchestrator, action layer, autonomy policy, audit chain, access management, encryption and retention, jobs and scheduler, connector configuration store, self-check | The governed foundation |
-| Connector SDK | 21 connectors | Uniform, rate-limited, resumable tool access |
+| Connector SDK | 20 connectors | Uniform, rate-limited, resumable tool access |
 | LLM gateway | Usage policy, pseudonymisation, approved endpoints, grounding and figure guardrails, circuit breaker, call log, provider and credential store, model catalogue | Every model call |
 | Persistence | PostgreSQL 16; encrypted blob store in PostgreSQL | All records; stored e-mails and reports encrypted before writing |
 
@@ -214,7 +214,6 @@ This section answers the central question of the review: **where the &lt;client&
 | The &lt;client&gt;'s SaaS security tools (Microsoft Graph / Defender / Sentinel, CrowdStrike, Wiz, Avanan, Umbrella, Canary, cloud ServiceNow / Jira) | Read security data; perform approved actions | API queries; for approved actions, the action and its targets | One least-privilege identity per tool; read by default; writes only through approved action requests | Implemented |
 | Microsoft Entra ID | Sign-in, token signing keys, connector tokens | Token requests | Certificate credentials supported | Implemented |
 | NIST NVD, FIRST EPSS, CISA KEV | Vulnerability scores and exploitation status | CVE identifiers only (KEV: the catalogue is downloaded, nothing is sent) | Public endpoints | Implemented; verified live |
-| Threat-intelligence sources (VirusTotal, AbuseIPDB, OTX, URLhaus, ThreatFox, MalwareBazaar, GreyNoise, Shodan) | Indicator reputation | External indicators only: public IP addresses, external domains and URLs, file hashes | Each source used only if the &lt;client&gt; configures its key; private / reserved addresses, single-label and private-suffix names and anything under the &lt;client&gt;'s own domains are never sent | Implemented |
 | The &lt;client&gt;'s in-house AI platform, or an approved API provider | Narrative and planning text | Pseudonymised evidence of one item (internal e-mail addresses, accounts, known names, internal host names, internal IPs, phone, national and card numbers replaced by tokens) | Approved-endpoint allow-list; usage policy and budgets; nothing sent when the LLM is off; OpenRouter requests carry a no-retention flag | Implemented |
 | Teams / Slack / webhook | Alerting | Finding title, severity, up to three next steps, a link | Destinations only from deployment settings, HTTPS only; titles can name a user or host - choose channels accordingly | Implemented |
 | The &lt;client&gt;'s SIEM / log platform | Monitoring and archiving | Structured logs, audit exports | Logs carry no secrets, query strings or request bodies | Implemented |
@@ -295,9 +294,9 @@ The platform is built from specialised agents. Most are **deterministic** - code
 
 | Agent | Role | Uses the LLM | Can write to a tool | Identity and permissions | Status |
 |---|---|---|---|---|---|
-| Collection agents (21 connectors) | Read, page, normalise, rate-limit | No | No (reads only) | Per-tool service identity, read scopes | Implemented |
+| Collection agents (20 connectors) | Read, page, normalise, rate-limit | No | No (reads only) | Per-tool service identity, read scopes | Implemented |
 | Entity resolution | Link records to one host / person | No | No | Platform | Implemented |
-| Phishing analysis | MIME decomposition, rules, 7-model ML engine (header, content, URL, attachment, sandbox - disabled unless an isolated host is configured, threat intel - local IOC store only, user behaviour) fused by LangGraph | No | No | Platform; offline | Implemented |
+| Phishing analysis | MIME decomposition, rules, ML engine (header, content, URL, attachment, user behaviour; sandbox disabled unless an isolated host is configured; the threat-intel model is not run) fused by LangGraph | No | No | Platform; offline | Implemented |
 | Investigation (enrichment orchestrator) | Parallel look-ups across every enabled tool (16 at once, 20 s deadline) | No | No | Per-tool read identities | Implemented |
 | Scoring and correlation | Severity, verdict, priority, MITRE, risk, 13 rules, attack story | No | No | Platform | Implemented |
 | Response planner | Recommended actions with rationale, targets, blast radius, reverse action | No | No - **requests** only | `agent:<name>` identity with no roles: can request, never approve | Implemented |
@@ -350,7 +349,6 @@ The platform is built from specialised agents. Most are **deterministic** - code
 | `sentinel` | Microsoft Sentinel | SIEM | As Entra | - | Implemented - validate in tenant |
 | `generic_siem` | Any SIEM / SOAR (push) | SIEM | Platform API key held by the SIEM | - | Implemented |
 | `nvd`, `epss`, `cisa_kev` | Public vulnerability intelligence | Public intel | None / optional key | - | Implemented; verified live |
-| `threat_intel` | 8 threat-intel sources | Threat intel | Per-source key, opt-in | - | Implemented |
 
 **Integration principles (all Implemented).** Vendor's documented API over HTTPS, initiated by the platform; one service identity per tool; read by default, write permissions per approved action type only; every investigation value entering a vendor query escaped for that query language (OData, FQL, URL path); a tool is promoted one stage at a time (fixtures -> recording -> read-only -> recommend -> automate) by a proposal one person makes and another approves, after an automatic **preflight** has proven sign-in, every stream's permission, data shape, freshness, clock and the absence of unexpected write scopes; a broken tool is isolated from every workflow with its reason while all others continue.
 

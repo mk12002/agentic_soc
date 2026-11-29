@@ -285,7 +285,7 @@ and a unified cross-tool timeline.
 |---|---|
 | Ingestion (PH-F01) | Defender user-reported messages and the SOC reporting mailbox via Graph; manual `.eml` upload; replay-safe |
 | Decomposition (PH-F02) | Headers, SPF/DKIM/DMARC/compauth, routing path, bodies, URLs incl. hidden link-text mismatches, attachments, embedded images, **QR codes** |
-| Analysis (PH-F03) | Two engines fused, **both on by default** (the ML engine whenever its libraries are installed): the ML swarm with a trained model per component (content text classifier, URL, header, attachment static + OCR, threat intel, user behaviour; sandbox when a detonation host exists), fed with the platform's own threat intelligence and mail-flow contact history - each case shows every model's score and measured reliability - and a deterministic heuristic analyser (look-alike domains incl. homoglyphs, brand impersonation, BEC / payment requests, **bank-detail change**, advance-fee fraud, fake replies, container / macro / ISO attachments, bulk marketing). A models-only alarm needs a reliable model or the rules to agree, otherwise an analyst decides |
+| Analysis (PH-F03) | Two engines fused, **both on by default** (the ML engine whenever its libraries are installed): the ML swarm with a trained model per component (content text classifier, URL, header, attachment static + OCR, user behaviour; sandbox when a detonation host exists), fed with the platform's mail-flow contact history - each case shows every model's score and measured reliability - and a deterministic heuristic analyser (look-alike domains incl. homoglyphs, brand impersonation, BEC / payment requests, **bank-detail change**, advance-fee fraud, fake replies, container / macro / ISO attachments, bulk marketing). A models-only alarm needs a reliable model or the rules to agree, otherwise an analyst decides |
 | Control reconciliation (PH-F04) | Compares the platform verdict with Defender for Office 365 and Avanan verdicts and actions; flags missed-by-controls |
 | Campaign scope (PH-F05) | Every other recipient of the same or a similar message tenant-wide (message trace + similarity over sender, subject template, URL structure, attachment hash / fuzzy hash, body) |
 | User interaction (PH-F06) | Who clicked (Safe Links), whose device reached the site (Umbrella), who replied |
@@ -316,7 +316,7 @@ legitimate vendor, internal and marketing mail).
 | Alert ingestion (IM-F01, IM-T02) | CrowdStrike, Defender for Endpoint, Defender for Office 365, Entra Identity Protection, Canary, Wiz, Delinea, Sentinel, plus a webhook for any SIEM/SOAR; cursor-based polling; duplicates suppressed on replay |
 | Clustering (IM-F02) | Groups related alerts by entity, time window and technique into one incident; suppresses repeat noise |
 | Entity extraction (IM-F03) | Users, hosts, IPs, domains, URLs, hashes, processes, cloud resources |
-| Parallel enrichment (IM-F04, IM-T04) | Fan-out across endpoint, identity (incl. directory roles and **Azure role assignments** per subscription / resource group), privileged access, DNS, deception, exposure, email and threat-intel dimensions with per-source timeouts, caching and per-tool rate budgets (the SOC never overloads a tool's API) |
+| Parallel enrichment (IM-F04, IM-T04) | Fan-out across endpoint, identity (incl. directory roles and **Azure role assignments** per subscription / resource group), privileged access, DNS, deception, exposure, email and vulnerability-intel (CVE) dimensions with per-source timeouts, caching and per-tool rate budgets (the SOC never overloads a tool's API) |
 | Consolidated view (IM-F05) | Entity cards, unified timeline, evidence by dimension, deep links back to each tool |
 | Risk assessment (IM-F06) | Deterministic, exposure-informed severity and confidence (an attacked host with a KEV-listed vulnerability ranks higher, and is at least high when it is internet-exposed or business-critical - U06), MITRE ATT&CK with evidence, grounded summary |
 | Recommendations (IM-F07) | Ranked actions with expected impact, blast radius, reversibility and executing tool |
@@ -538,7 +538,7 @@ isolation), each with a live mode and a fixture mode running the same code: Crow
 for Endpoint, Defender for Office 365 (+ Exchange admin API with its own token audience), Entra ID, Defender for Identity, Rapid7
 (+ its vulnerability exceptions), Wiz
 (GraphQL, `issuesV2`, full pagination), Avanan, Cisco Umbrella, Thinkst Canary, Delinea Secret Server, Delinea
-Privilege Manager, NIST NVD, FIRST EPSS, CISA KEV, threat-intel fusion (8 sources), ServiceNow (ITSM + CMDB), Jira
+Privilege Manager, NIST NVD, FIRST EPSS, CISA KEV, ServiceNow (ITSM + CMDB), Jira
 (enhanced search with page tokens), CSV / subscription ownership mapping, Microsoft Sentinel, generic SIEM webhook.
 Each connector has a **Preflight** button (sign-in, every stream and the permission it needs, parsing, data
 freshness, clock, expected volume, the write scopes actions need - each failure with its fix), a rollout **stage**

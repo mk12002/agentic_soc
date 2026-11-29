@@ -171,10 +171,10 @@
 
   <!-- connectors -->
   <rect x="306" y="636" width="908" height="96" rx="10" class="key"/>
-  <text x="320" y="659" class="t">Connector SDK - 21 connectors (13 tool families + public intelligence, threat-intel fusion, Jira, ownership sheet, Sentinel, SIEM push)</text>
+  <text x="320" y="659" class="t">Connector SDK - 20 connectors (13 tool families + public vulnerability intelligence, Jira, ownership sheet, Sentinel, SIEM push)</text>
   <text x="320" y="680" class="s">per-tool rate budget · backoff, Retry-After capped · watermark resume, idempotent ingest · records conformed to the documented shape</text>
   <text x="320" y="698" class="s">rollout stage per tool: recording → read-only → recommend (actions capped at approval) → automate · preflight before every promotion (four-eyes)</text>
-  <text x="320" y="716" class="s">reads on schedule (alerts, inventory, directory audits) and per investigation (sign-ins, DNS, logons); internal indicators never sent to intel sources</text>
+  <text x="320" y="716" class="s">reads on schedule (alerts, inventory, directory audits) and per investigation (sign-ins, DNS, logons); no indicator sent to outside intel services</text>
 
   <!-- data + scheduler + llm -->
   <rect x="306" y="746" width="224" height="100" rx="8" class="box"/>
@@ -217,11 +217,11 @@
   <text x="1278" y="388" class="s">CVE identifiers only</text>
   <text x="1278" y="404" class="s">(an outage keeps last known values)</text>
   <rect x="1266" y="428" width="298" height="96" rx="8" class="ext"/>
-  <text x="1278" y="451" class="t">Threat-intel sources (opt-in)</text>
+  <text x="1278" y="451" class="t">Outside threat-intel services: not used</text>
   <text x="1278" y="470" class="s">VirusTotal, AbuseIPDB, OTX, URLhaus,</text>
   <text x="1278" y="486" class="s">ThreatFox, MalwareBazaar, GreyNoise,</text>
-  <text x="1278" y="502" class="s">Shodan - external indicators only, each</text>
-  <text x="1278" y="518" class="s">source only if its key is configured</text>
+  <text x="1278" y="502" class="s">Shodan - no indicator is sent; domains</text>
+  <text x="1278" y="518" class="s">and files judged by the client's tools</text>
   <rect x="1266" y="560" width="298" height="190" rx="8" class="ext"/>
   <text x="1278" y="583" class="t">Client security tools (vendor APIs)</text>
   <text x="1278" y="602" class="s">EDR: CrowdStrike, Defender for Endpoint</text>

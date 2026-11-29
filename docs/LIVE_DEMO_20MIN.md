@@ -146,7 +146,7 @@ Your SOC already has strong tools. Where the time goes is everything in between 
 connecting it, and writing it up.
 
 What I'm going to show you is one investigation and automation layer that sits on top of the tools you already own.
-It connects to twenty-one of them, and it runs three workflows - phishing, incidents and vulnerabilities - with an
+It connects to twenty of them, and it runs three workflows - phishing, incidents and vulnerabilities - with an
 intelligence layer that looks across all three.
 
 Before I click anything, there are three rules this platform lives by. Most questions you'll have come back to one of
@@ -169,9 +169,9 @@ accuracy on your own mail and alerts is measured in shadow mode, against your an
 
 ## 2. Overview - 1:30 to 2:45
 
-**▶ Point at the tiles: Open cases 8, Awaiting approval 37, Automation rate 0 %.**
+**▶ Point at the tiles: Open cases 8, Awaiting approval 34, Automation rate 0 %.**
 
-This is the overview. Eight open cases - two more were closed automatically. Thirty-seven actions waiting for a
+This is the overview. Eight open cases - two more were closed automatically. Thirty-four actions waiting for a
 decision. And an automation rate of zero percent.
 
 That zero is deliberate. Automation is switched on one action type at a time, by a two-person decision, and only when

@@ -72,7 +72,7 @@ exercised against the organisation's own tenants, volumes or users (covered by t
 
 | Prerequisite | Detail |
 |---|---|
-| Internal mail domains | Every domain the organisation uses (drives pseudonymisation, "internal" logic and threat-intel withholding) |
+| Internal mail domains | Every domain the organisation uses (drives pseudonymisation and "internal" logic) |
 | Key suppliers | The organisation's suppliers and their domains (supplier impersonation and payment-diversion detection) |
 | Sanctioned services | The SaaS the organisation has approved (everything else seen in DNS is reported as shadow IT) |
 | Ownership | CMDB access or a maintained ownership spreadsheet; for cloud resources (Wiz has no CMDB), a sheet of subscription or resource -> owning team, uploaded in the console |
@@ -146,7 +146,7 @@ immediately (section 6).
 
 | Activity | Result at the time of writing |
 |---|---|
-| Platform test suite on SQLite and PostgreSQL 16 | 1060 on SQLite (Python 3.11 and 3.13), 1055 on PostgreSQL (database-specific checks run on only one of them) |
+| Platform test suite on SQLite and PostgreSQL 16 | 1082 on SQLite, 1079 on PostgreSQL (database-specific checks run on only one of them) |
 | Phishing ML engine tests | 205 passing |
 | Feature verification (including a real-browser tour, live public feeds and a live LLM) | 115 of 115 features verified |
 | Penetration suite, input fuzzing, static analysis, dependency audit | No open findings |
@@ -237,7 +237,7 @@ Confirmed before the platform is promoted beyond the read-only stage:
 | 2 | Tools in scope and their owners; licence confirmations | Phase 0 |
 | 3 | Role holders (propose vs approve separated), break-glass custodians | Phase 0 |
 | 4 | Retention periods per data class | Phase 0 |
-| 5 | Threat-intelligence sources permitted to receive external indicators | Phase 2 |
+| 5 | Threat-intelligence sources: closed - none are used, no indicator leaves for reputation checks | Decided |
 | 6 | LLM gateway, the models offered per feature (`SOC_LLM_MODELS`, checked with *Check which models answer*), token allocation, pseudonymisation stays on | Phase 2 |
 | 7 | Notification channels and the severity threshold | Phase 2 |
 | 8 | Success-criteria targets (section 5) | Before phase 3 |

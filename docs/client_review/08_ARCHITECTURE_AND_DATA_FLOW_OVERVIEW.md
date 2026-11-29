@@ -62,7 +62,6 @@ never makes a decision.
 |---|---|---|
 | The organisation's security tools (vendor cloud APIs) | API requests for data; approved actions | Always, per connected tool |
 | Public vulnerability intelligence (NVD, EPSS, CISA KEV) | CVE identifiers only | When enabled |
-| Threat-intelligence sources | Indicators only (hashes, external domains / IPs); internal addresses and the organisation's own domains are never sent | Only sources the organisation approves |
 | The organisation's LLM gateway | Pseudonymised evidence for explanations | Only if the AI is enabled |
 | Anything else | Nothing: no vendor-hosted service, no telemetry home, no URL from an e-mail is ever fetched | - |
 

@@ -78,7 +78,7 @@
   <text x="548" y="342" class="s">e-mails, reports: database</text>
   <text x="548" y="358" class="s">Fernet (AES-128 + HMAC)</text>
   <rect x="332" y="388" width="400" height="56" rx="8" class="box"/>
-  <text x="344" y="410" class="t">21 connectors in fake mode</text>
+  <text x="344" y="410" class="t">20 connectors in fake mode</text>
   <text x="344" y="428" class="s">vendor-shaped synthetic fixtures; no tool credentials, no tool calls</text>
   <path d="M430 286 V296" class="line"/>
   <path d="M634 286 V296" class="line"/>

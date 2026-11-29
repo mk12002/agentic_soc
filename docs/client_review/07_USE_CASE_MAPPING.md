@@ -102,7 +102,7 @@ Tools: Avanan, Defender for Office 365 / Microsoft Security Portal, CrowdStrike 
 |---|---|
 | User reports e-mail | Reported e-mails picked up automatically from the reporting mailbox |
 | Review sender / domain | Sender, domain, authentication results and look-alike / supplier checks done automatically |
-| Analyse URLs / attachments | Links and attachments extracted and checked against threat intelligence (indicators only; no link from an e-mail is ever opened) |
+| Analyse URLs / attachments | Links and attachments extracted and scored by the URL and attachment models and the rules; link domains checked against Umbrella (no link from an e-mail is ever opened, and nothing is sent to outside reputation services) |
 | Security verdicts | Avanan and Defender verdicts consolidated with the platform's own analysis into one verdict with its evidence |
 | Recipients / campaign scope | Everyone who received the same campaign found across the tenant |
 | User interaction | Who clicked (allowed vs blocked) and whether the site was reached (Umbrella) |

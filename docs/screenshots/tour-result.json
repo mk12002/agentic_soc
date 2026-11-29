@@ -1,11 +1,12 @@
 {
  "problems": [],
- "screenshots": 35,
+ "screenshots": 42,
  "audited_widths": [
   1440,
   1280,
   1024,
-  768
+  768,
+  390
  ],
  "a11y_notes": [],
  "llm": true

@@ -27,9 +27,8 @@ exercised against the organisation's own tenants, volumes or users (covered by t
 - **All data stays in the organisation's environment.** The platform's database and file store are hosted by the
   organisation; nothing is sent to the platform's developers.
 - **What leaves the environment** is limited and listed in section 7: queries and approved actions to the
-  organisation's own security tools, CVE identifiers to public vulnerability feeds, external indicators to
-  threat-intelligence sources the organisation approves (internal addresses and the organisation's own domains are
-  never sent), and pseudonymised evidence to the organisation's own LLM gateway.
+  organisation's own security tools, CVE identifiers to public vulnerability feeds, and pseudonymised evidence to
+  the organisation's own LLM gateway. No indicator is sent to an outside threat-intelligence service.
 - **Encryption:** TLS on every connection; raw vendor payloads, reported e-mails, generated reports and evidence packs
   are encrypted by the platform (Fernet, rotatable keys) before they are written; the database relies on the
   organisation's database encryption at rest.
@@ -66,7 +65,7 @@ exercised against the organisation's own tenants, volumes or users (covered by t
 | Deception | Canary | Alerts on decoys and tokens: source IP, host | Possibly | High-fidelity intrusion signal |
 | Vulnerabilities and cloud posture | Rapid7, Wiz, Defender TVM, CrowdStrike Spotlight | Asset, CVE, severity, exposure, fix text, cloud resource, misconfiguration | Indirect (asset owner) | Prioritised remediation |
 | Ownership and tickets | ServiceNow / Jira / CSV | CI owner, support group, criticality, ticket status | Yes (owner names) | Route work to the right team |
-| Public intelligence | NVD, EPSS, CISA KEV, approved TI sources | CVE scores, exploitation status, indicator reputation | No | Context and prioritisation |
+| Public intelligence | NVD, EPSS, CISA KEV | CVE scores, exploitation status | No | Context and prioritisation |
 | Platform records | The platform | Cases, evidence, actions, approvals, insights, notes, audit chain, access log, model-call log | Yes (analysts, subjects) | Workflow, accountability, audit |
 | Watch lists | Uploaded by a lead (Excel / CSV) | Block and exception lists of user names, e-mail addresses, hosts, IPs, domains, URLs and hashes, each with a note, who added it and when; removed entries kept, marked removed | Yes (named people) | Shown on cases that involve a listed item (context only) |
 | Report style | Uploaded by a lead or administrator | Word / PowerPoint templates, logo, brand settings, writing guide - encrypted in the database | No (unless a template carries names) | The look and wording of generated reports |
@@ -120,7 +119,6 @@ set the periods above to its own security-evidence retention policy before go-li
 |---|---|---|---|
 | The organisation's security tools (vendor clouds) | API queries; for approved actions, the action and its targets | Read data; perform approved responses | Per-tool least-privilege identity; writes only through approved action requests |
 | NIST NVD, FIRST EPSS, CISA KEV | CVE identifiers (or nothing - the KEV catalogue is downloaded whole) | Vulnerability scores and exploitation status | No organisation data beyond CVE ids |
-| Approved threat-intelligence sources (opt-in per source) | External indicators: public IP addresses, external domains and URLs, file hashes | Reputation of indicators in alerts and reported e-mail | Used only for sources whose key the organisation configures. **Private, loopback, link-local and reserved addresses (documentation ranges excepted: they belong to no organisation), single-label and private-suffix host names, and anything under the organisation's own domains are never sent** (they are marked "not checked"). E-mail bodies, user names and internal host names are never sent |
 | The organisation's LLM gateway (in-house) | The evidence of one item, pseudonymised (internal e-mail addresses, `DOMAIN\\user` accounts, known names, internal host names and the case's own device names, internal IP addresses, phone numbers, national identifiers and card numbers replaced by tokens) | Explanatory narrative | Approved-endpoint allow-list; usage policy; nothing is sent when the LLM is off |
 | Teams / Slack / webhook (optional) | Finding title, severity, up to three next steps and a link to the console | Alerting | Destinations only from configuration and HTTPS-only. **Finding titles can name a user or host** (for example "Phishing led to compromise of <user>"): route them to channels approved for that information |
 | The organisation's SIEM / log platform | Structured logs; audit export | Monitoring and archiving | Logs carry no secrets, query strings or request bodies |

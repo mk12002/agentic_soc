@@ -48,7 +48,7 @@ exercised against the organisation's own tenants, volumes or users (covered by t
 | Analyst assistant | LLM chooses from a fixed catalogue of **read-only** platform tools, then writes a cited answer | The organisation's LLM gateway | No - read-only tools; no action tools exist in the catalogue |
 | Deep analysis of an attack story | LLM review of a story's stored evidence | The organisation's LLM gateway | No - may only reference real pending actions or "manual"; disagreement with the deterministic assessment is flagged, not applied |
 | Report planner | LLM turns a request in words into report sections | The organisation's LLM gateway | No - may only choose sources from a fixed catalogue; the plan is shown for review before the report is built |
-| Phishing ML engine | 7 trained models (header, URL, attachment, content, threat intel, user behaviour, sandbox) | **In-process, offline** - local model files | It contributes a score to the phishing verdict, which is computed in code with the rule-based analyser (section 8) |
+| Phishing ML engine | Trained models for header, URL, attachment, content and user behaviour (the sandbox model only with a detonation host; the engine's threat-intel model is not run) | **In-process, offline** - local model files | It contributes a score to the phishing verdict, which is computed in code with the rule-based analyser (section 8) |
 
 ## 3 Where the LLM is used
 
@@ -141,7 +141,7 @@ brackets. Because prompts arrive pseudonymised, the gateway's own logs hold no i
 
 | Aspect | Detail |
 |---|---|
-| What | Seven models score parts of a reported e-mail (headers, URLs, attachments, content, threat intel, user behaviour, sandbox); their output is fused with the rule-based analyser |
+| What | Five models score parts of a reported e-mail (headers, URLs, attachments, content, user behaviour; the sandbox model only with a detonation host); their output is fused with the rule-based analyser |
 | Hosting | In-process, CPU only; model files shipped with the image |
 | Network | **None.** Offline mode is enforced on the engine's live settings regardless of configuration: every external lookup switch off, every external credential cleared, QR / barcode decoding local only. A test analyses messages with links, a QR image and attachments with all network access blocked and requires zero connection attempts |
 | Integrity | Every model file is verified against a SHA-256 manifest before it is deserialised; an unlisted file is refused |

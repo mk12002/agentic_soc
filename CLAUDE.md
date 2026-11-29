@@ -39,10 +39,13 @@ it, the conventions the code relies on, and the traps that have already cost tim
 
 **CyberDome**, an **agentic SOC platform**: one investigation and automation layer over an organisation's existing security tools.
 
-- **21 connectors** pull from EDR (CrowdStrike, Defender for Endpoint), e-mail security (Defender for Office 365,
+- **20 connectors** pull from EDR (CrowdStrike, Defender for Endpoint), e-mail security (Defender for Office 365,
   Avanan), identity (Entra ID, Defender for Identity), DNS (Umbrella), deception (Canary), PAM (Delinea Secret Server / Privilege Manager),
-  vulnerability scanners (Rapid7, Wiz, plus Spotlight/TVM via the EDRs), public intel (NVD, EPSS, CISA KEV),
-  threat-intel fusion (8 sources), ITSM/CMDB (ServiceNow, Jira, CSV) and SIEM (Sentinel, generic webhook).
+  vulnerability scanners (Rapid7, Wiz, plus Spotlight/TVM via the EDRs), public vulnerability intel (NVD, EPSS,
+  CISA KEV), ITSM/CMDB (ServiceNow, Jira, CSV) and SIEM (Sentinel, generic webhook). No outside indicator-reputation
+  service is used (VirusTotal, AbuseIPDB, OTX, URLhaus, ThreatFox, MalwareBazaar, GreyNoise and Shodan were removed;
+  `test_no_outside_indicator_reputation_service_is_used` keeps them out): a domain or file is judged by the
+  organisation's own tools (Umbrella's security categories, the EDR's determination).
 - Records from every tool are **resolved to one host / one person** (entity resolution) in a shared context store.
 - **Three workflow domains** run on that picture:
   - **Phishing** - user-reported e-mail → verdict → campaign scope → who clicked → endpoint/identity impact → remediation.
@@ -99,7 +102,7 @@ session; `verify_features.py` reads the `SOC_LLM_*` lines itself).
 ```bash
 # run
 python -m soc_platform init-db                 # create tables (idempotent)
-python -m soc_platform demo                    # sample org: 7 phishing + 3 incident cases, 37 approvals, 6 open vulns (same with or without the ML engine)
+python -m soc_platform demo                    # sample org: 7 phishing + 3 incident cases, 34 approvals, 6 open vulns (same with or without the ML engine)
 python -m soc_platform reset-demo [--yes]      # server stopped: wipe the demo DB + raw/report files, then init-db + demo
 python -m soc_platform serve                   # API + console + built-in scheduler on 127.0.0.1:8080 (SOC_PORT/SOC_HOST)
 python -m soc_platform scheduler [--once]      # optional separate scheduler service
@@ -498,10 +501,10 @@ of comments: short, explaining *why*. Tests read like specifications (`test_<beh
   decays with time, so a slower run otherwise rounds differently.
 - **New behaviour needs a test**; a bug fix needs a regression test that failed before the fix. Don't hard-code
   demo-specific values in new tests - derive from settings/data or run over `ESTATES`.
-- Current counts (keep docs in sync when they change): 1060 platform tests passing on SQLite on Python 3.11 and 3.13, and 1055 on PostgreSQL (full run; the 2 tests added
-  after it passed on PostgreSQL in a re-run of their files) - 1079 collected; skips: 14 opt-in live tests, the opt-in
+- Current counts (keep docs in sync when they change): 1082 platform tests passing on SQLite (Python 3.11; 3.13 last
+  measured in round 39) and 1079 on PostgreSQL (round 40) - 1101 collected; skips: 14 opt-in live tests, the opt-in
   real Windows install, 3 per-estate repeats of input fuzzing, and database-specific checks (1 on SQLite, 4 on
-  PostgreSQL); 205 engine tests on 3.11 and 3.13, 115/115 features verified with `--browser --engine --live --llm` on Python 3.13 (round 39); the go-live round's
+  PostgreSQL); 204 engine tests, 115/115 features verified with `--browser --engine --live --llm` (round 40); the go-live round's
   offline run: 104/108 (the 4 opt-in live features need `--live --llm`, which calls the real model).
 
 ---
@@ -675,7 +678,7 @@ of comments: short, explaining *why*. Tests read like specifications (`test_<beh
   encoding that would hide one from a byte check).
 - **Equal timestamps on Windows**: the clock advances in ~15 ms steps, so "newest first" by time alone is random
   within a tick - make times strictly increasing (case notes, `JobRun.ordinal`).
-- **`demo` expectations** in the guides (7+3 cases, 37 approvals, 6 open vulnerabilities; the same with or without the ML engine) are real; if you change fixtures or
+- **`demo` expectations** in the guides (7+3 cases, 34 approvals, 6 open vulnerabilities; the same with or without the ML engine) are real; if you change fixtures or
   pipelines, re-count and update RUN_GUIDE / PRESENTER_GUIDE.
 - **Browser tour** runs the real scheduler with `SOC_SCHEDULER_START_DELAY=86400`: the heartbeat is live (no
   "Scheduler stopped" banner in screenshots) but no job runs to move figures under the screen-vs-API check. It gives

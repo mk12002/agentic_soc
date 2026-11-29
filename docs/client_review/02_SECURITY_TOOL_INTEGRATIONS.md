@@ -24,8 +24,9 @@ exercised against the organisation's own tenants, volumes or users (covered by t
 
 ## 1 Summary
 
-- **21 connectors**, one per tool or feed: the organisation's 13 security tool families plus 8 feeds and
-  interfaces (public intelligence, threat-intel fusion, Jira, an ownership spreadsheet, Sentinel, SIEM push). The organisation enables only the tools it owns; a tool switched off
+- **20 connectors**, one per tool or feed: the organisation's 13 security tool families plus 7 feeds and
+  interfaces (public vulnerability intelligence, Jira, an ownership spreadsheet, Sentinel, SIEM push). No outside
+  threat-intelligence (indicator reputation) service is used. The organisation enables only the tools it owns; a tool switched off
   disappears from every workflow and screen.
 - Every connector uses the **vendor's documented API over HTTPS**, initiated by the platform, with a **dedicated
   service identity per tool**. No agent is installed and no tool connects to the platform (except an optional SIEM
@@ -63,7 +64,6 @@ exercised against the organisation's own tenants, volumes or users (covered by t
 | `nvd` | NIST National Vulnerability Database | Public intel | None (optional API key raises the rate limit) | Yes | - | Implemented; verified live |
 | `epss` | FIRST EPSS | Public intel | None | Yes | - | Implemented; verified live |
 | `cisa_kev` | CISA Known Exploited Vulnerabilities | Public intel | None | Yes | - | Implemented; verified live |
-| `threat_intel` | Threat-intel fusion: VirusTotal, AbuseIPDB, OTX, URLhaus, ThreatFox, MalwareBazaar, GreyNoise, Shodan | Threat intel | Per-source API key; each source used only if its key is present | Lookups | - | Implemented; each source opt-in |
 
 "To validate in tenant": every connector parses the vendor's documented response shapes, was audited field by field
 against the vendor's public documentation and public reference integrations, and passes a conformance suite (paging,
@@ -213,12 +213,12 @@ when the organisation approves the action type it enables.
 | Sentinel | App registration with **Microsoft Sentinel Reader** on the workspace; incidents and their entities are read; egress `management.azure.com` |
 | Any SIEM / SOAR | Pushes `{"alerts": [...]}` to `POST /api/v1/ingest/alerts` with a platform API key (analyst role, incident domain); replays are de-duplicated; a malformed alert is refused with its reason while the rest of the batch lands; field names are mapped by configuration |
 
-### Public intelligence and threat-intel fusion
+### Public vulnerability intelligence
 
 | | |
 |---|---|
 | NVD, EPSS, CISA KEV | No account; only CVE identifiers are sent; an NVD API key is optional. Egress `services.nvd.nist.gov`, `api.first.org`, `www.cisa.gov` |
-| Threat-intel sources | Each of the eight sources is used only when its API key is configured. Lookups send **indicators** (IP address, domain, URL or file hash) - never e-mail content, user names or internal hostnames. The organisation decides which sources may receive its indicators and checks each source's licence for commercial use |
+| Threat-intel sources | None. VirusTotal, AbuseIPDB, OTX, URLhaus, ThreatFox, MalwareBazaar, GreyNoise and Shodan are not used, so no indicator (IP address, domain, URL or file hash) leaves the environment for reputation checks. A domain is judged by Umbrella's security categories, a file by the EDR's determination |
 
 ## 4 Controls common to every integration
 

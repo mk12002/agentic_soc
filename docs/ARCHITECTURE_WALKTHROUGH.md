@@ -89,12 +89,11 @@ client address in `X-Forwarded-For` only from that proxy, so nobody can spoof th
 | **Action service + policy** (orange) | The single gate for changing a security tool - see flow 4. |
 | Governance stores | Versioned autonomy policy, connector configuration (every change proposed by one person, approved by another) and the AI usage policy. |
 
-**Connector framework (wide box).** 21 connectors - the client's 13 tool families plus public intelligence, threat-intel
-fusion, Jira, an ownership spreadsheet, Sentinel and SIEM push. Every connector has a rate budget so the platform never
+**Connector framework (wide box).** 20 connectors - the client's 13 tool families plus public vulnerability intelligence, Jira, an ownership spreadsheet, Sentinel and SIEM push. Every connector has a rate budget so the platform never
 exceeds a vendor's limits, backs off on throttling, resumes exactly where it stopped, and checks each record's shape.
 Each tool goes live one stage at a time - recording, read-only, recommend, automate - and passes an automatic preflight
-(sign-in, every permission, data shape) before each promotion, which itself needs a second person. Internal addresses
-and the client's own domains are never sent to outside threat-intel services.
+(sign-in, every permission, data shape) before each promotion, which itself needs a second person. No indicator is
+sent to an outside reputation service.
 
 **Bottom row.** PostgreSQL holds the cases, entities, audit chain and logs on an encrypted volume or managed service.
 The encrypted file store holds raw vendor data, reported e-mails and reports. The scheduler runs the periodic jobs;
@@ -106,8 +105,6 @@ database leases make it safe to run more than one. The LLM gateway is described 
   in an e-mail is ever opened; the machine-learning engine makes no network calls; no model is trained on client data.
 - **Public vulnerability intelligence** - NVD, EPSS, CISA KEV receive CVE identifiers only. If a feed is down, the last
   known values are kept rather than cleared.
-- **Threat-intel sources** - opt-in, one at a time, only when the client provides that source's key; they receive
-  external indicators only.
 - **Client security tools** - each reached through its official API with its own least-privilege service identity;
   read-only first, write permission added only for action types the client approves.
 - **Client's LLM gateway** - the only model endpoint the platform will call, and only with pseudonymised text.
@@ -188,7 +185,7 @@ an allow-list. After the month the platform is deployed in the client's environm
 |---|---|
 | Can the AI take an action on its own? | No. The model only writes explanations from evidence it is given. It cannot produce a score, verdict or action, and nothing it writes reaches the action path. With it switched off, every result is identical. |
 | Can the platform change our tools without approval? | Not by default: every action type starts at "recommend" and needs a person. Promoting an action type to automatic is a policy change that needs two people; irreversible actions can never be automatic; the kill switch and tool pause stop writes at once. |
-| What data leaves our environment? | Only what the right-hand zone shows: API calls to your own tools, CVE identifiers to public feeds, external indicators to threat-intel sources you approve, and pseudonymised evidence to your own LLM gateway if you enable it. Nothing else. |
+| What data leaves our environment? | Only what the right-hand zone shows: API calls to your own tools, CVE identifiers to public feeds, and pseudonymised evidence to your own LLM gateway if you enable it. Nothing else. |
 | Where are credentials kept? | In your vault, mounted as files at run time. Never in configuration, the database, the console or logs. One least-privilege identity per tool, read-only first. |
 | How do you prevent one compromised account doing damage? | Role and domain scope limit what each person sees and does; sensitive steps need MFA again; high-impact actions need a second approver; API keys cannot approve anything; every step is in a tamper-evident audit trail. |
 | How would we detect tampering? | The audit trail is hash-chained and verified hourly by the self-check and on `/health`; any change breaks the chain. |

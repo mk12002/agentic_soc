@@ -64,7 +64,6 @@ config entry; adapt the endpoints and fields, then `python -m soc_platform conne
 | `rapid7` | Rapid7 InsightVM / Nexpose | vuln | assets, findings, exceptions | host, ip, cve | - | Medium-High |
 | `sentinel` | Microsoft Sentinel | siem | incidents | - | - | Unknown |
 | `servicenow` | ServiceNow (ITSM + CMDB) | itsm | tickets, cmdb | host | ticket.create, ticket.update | Unknown |
-| `threat_intel` | Threat intelligence fusion | intel | - | ip, domain, url, hash | - | High |
 | `umbrella` | Cisco Umbrella | dns | dns_activity | domain, host, ip | dns.block_domain, dns.unblock_domain | Medium-High |
 | `wiz` | Wiz | cloud | resources, vulnerabilities, issues | host, cve | - | High |
 
@@ -335,22 +334,6 @@ Remediation/incident tickets with bidirectional status; CMDB ownership and criti
   - `password` (secret) (optional): Basic-auth password
   - `ticket_table` (optional): incident | sn_vul_vulnerable_item | custom
   - `cmdb_table` (optional): CMDB CI table
-
-### Threat intelligence fusion (`threat_intel`)
-
-VirusTotal, AbuseIPDB, OTX, URLhaus, ThreatFox, MalwareBazaar, GreyNoise, Shodan - fused verdict.
-
-- Vendor: multiple · focus areas: phishing, incident, vulnerability
-- Read scopes: see vendor docs / to confirm
-- Write scopes (only for approved actions): -
-- To confirm with the client: client-approved intelligence sources and licensing
-- Configuration:
-  - `virustotal_api_key` (secret) (optional): virustotal API key
-  - `abuseipdb_api_key` (secret) (optional): abuseipdb API key
-  - `otx_api_key` (secret) (optional): otx API key
-  - `greynoise_api_key` (secret) (optional): greynoise API key
-  - `shodan_api_key` (secret) (optional): shodan API key
-  - `abusech_auth_key` (secret) (optional): abuse.ch Auth-Key (URLhaus/ThreatFox/MalwareBazaar)
 
 ### Cisco Umbrella (`umbrella`)
 

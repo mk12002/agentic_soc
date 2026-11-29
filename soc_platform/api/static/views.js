@@ -241,7 +241,7 @@ async function CaseDetail(id) {
   // phishing: which analysis ran, the trained models' verdict next to the rules', and every model's score
   const bd = a.backend_detail || {}, backend = (v.completeness || {}).analysis_backend;
   const MODEL = {header_agent: 'Header', content_agent: 'Content (text model)', url_agent: 'URLs', attachment_agent: 'Attachments',
-    sandbox_agent: 'Sandbox', threat_intel_agent: 'Threat intel', user_behavior_agent: 'User behaviour'};
+    sandbox_agent: 'Sandbox', user_behavior_agent: 'User behaviour'};
   const analysisCard = c.domain !== 'phishing' || !backend ? '' : card('Analysis', bd.engine
     ? `<div class="inline small" style="gap:18px;margin-bottom:10px;flex-wrap:wrap"><span>ML models ${chip(bd.engine.verdict, 'plain')} ${pct(bd.engine.score)}</span><span>Rules ${chip(bd.heuristic.verdict, 'plain')} ${pct(bd.heuristic.score)}</span></div>` +
       Object.entries(bd.engine.agent_scores || {}).map(([k, s]) => { const rel = (bd.model_reliability || {})[k];
@@ -259,7 +259,7 @@ async function CaseDetail(id) {
     if (f.kev_exposure_boost) rows.push('A host in the case carries a vulnerability on the CISA known-exploited list: <b>one level up</b>.');
     if ((f.exposed_or_critical_host_with_kev || []).length) rows.push(`That host is ${esc(f.exposed_or_critical_host_with_kev.map(k => CTX[k] || k).join(' and '))}: <b>at least high</b>.`);
     const sig = [f.risky_signin && 'risky sign-in', f.mailbox_rule && 'suspicious mailbox rule', f.privileged_credential_access && 'privileged credential access',
-      f.threat_intel_malicious && 'indicator rated malicious by threat intel', f.destination_reached && 'malicious destination reached'].filter(Boolean);
+      f.destination_reached && 'malicious destination reached'].filter(Boolean);
     if (sig.length) rows.push(`Signals found: ${esc(sig.join(', '))}.`);
     const dims = f.corroborating_dimensions || [];
     rows.push(`Corroborated in ${dims.length} area(s)${dims.length ? ` (${esc(dims.map(dimLabel).join(', '))})` : ''}${dims.length >= 3 ? ': three or more make it <b>at least high</b>' : ''}; confidence is 35 % + 10 % per area, at most 95 %.`);

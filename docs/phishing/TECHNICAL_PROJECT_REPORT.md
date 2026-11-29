@@ -722,35 +722,8 @@ def _request_timeout() -> float:
 
     return max(1.0, float(settings.external_lookup_timeout_seconds))
 
-def _virustotal_score(url: str) -> tuple[float, list[str]]:
-    if not settings.enable_virustotal_url_lookup:
-        return 0.0, []
-    if not settings.virustotal_api_key:
-        return 0.0, ["virustotal_not_configured"]
-
-    api_url = "https://www.virustotal.com/api/v3/urls"
-    headers = {"x-apikey": settings.virustotal_api_key}
-
-    try:
-        with httpx.Client(timeout=_request_timeout()) as client:
-            submit = client.post(api_url, headers=headers, data={"url": url})
-            submit.raise_for_status()
-            analysis_id = submit.json().get("data", {}).get("id")
-            if not analysis_id:
-                return 0.0, []
-
-            report = client.get(f"https://www.virustotal.com/api/v3/analyses/{analysis_id}", headers=headers)
-            report.raise_for_status()
-            stats = report.json().get("data", {}).get("attributes", {}).get("stats", {})
-            malicious = float(stats.get("malicious", 0))
-            suspicious = float(stats.get("suspicious", 0))
-            total = max(1.0, sum(float(v) for v in stats.values()))
-            score = min(1.0, (malicious + (0.5 * suspicious)) / total)
-            if score <= 0.0:
-                return 0.0, []
-            return round(score, 4), [f"virustotal_malicious={int(malicious)}", f"virustotal_suspicious={int(suspicious)}"]
-    except Exception:
-        return 0.0, ["virustotal_unavailable"]
+# (the VirusTotal and URLhaus look-ups that stood here were removed: the platform uses no outside
+#  indicator-reputation service)
 
 def _google_safe_browsing_score(url: str) -> tuple[float, list[str]]:
     if not settings.enable_google_safe_browsing_lookup:
@@ -1044,7 +1017,7 @@ def _static_attachment_score(target: Path) -> float:
 ```
 
 ### 7.6 Threat Intelligence Agent
-*   **Strategy:** Queries massive SQLite local caches prior to fanning out against external REST APIs (VirusTotal, AbuseIPDB, OTX, OpenPhish).
+*   **Strategy:** Queries massive SQLite local caches (and, when enabled, the OpenPhish feed). The VirusTotal, AbuseIPDB and OTX look-ups were removed; inside the platform this agent is not run at all.
 *   **Architecture:** Confidence-weighted vendor fusion. Confirmed matches instantly lock into a 0.95 Risk multiplier.
 
 **Full Context & Implementation:** As a rapid verification layer, the `ThreatIntelAgent` caches known bad indicators (IOCs). The snippet illustrates how it prioritizes high-speed local lookups via SQLite before falling back to slower, cost-bound external vendor API checks.
@@ -1520,7 +1493,7 @@ The `dlq_handler` service consumes messages from RabbitMQ dead-letter queues to 
 The `intel_sync_worker` background service continuously refreshes threat intelligence feeds (IOC hashes, malicious domains, IP reputation).
 
 **Sync Cycle:**
-*   Fetch new IOCs from configured feeds (ABUSE.ch, Virustotal, custom enterprise feeds).
+*   Fetch new IOCs from configured feeds (OpenPhish, custom enterprise feeds); the abuse.ch and VirusTotal feeds were removed.
 *   Compute delta against cached IOCs.
 *   Update SQLite cache and Redis index.
 *   Log staleness metrics for alerting if sync fails > 24 hours.

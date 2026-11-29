@@ -209,8 +209,8 @@ for i, (n, col, s) in enumerate(legend):
     fits(s, CW - 40, "s", "legend")
     text(X0 + 48, y + 54 + i * 38, s, "s")
 
-# ----------------------------------------------------------------------------------------------- right: 21 connectors
-zone(1660, 70, 720, 1610, "21 connectors (tools/*.py) - vendor APIs over HTTPS 443, one least-privilege identity per tool")
+# ----------------------------------------------------------------------------------------------- right: 20 connectors
+zone(1660, 70, 720, 1610, "20 connectors (tools/*.py) - vendor APIs over HTTPS 443, one least-privilege identity per tool")
 tiles = [
     ("CrowdStrike Falcon  (crowdstrike)", "OAuth2 client credentials", ["R /alerts/queries + entities/alerts/v2", "R /devices/queries/devices-scroll/v1", "R /spotlight/combined/vulnerabilities/v1", "W /devices/entities/devices-actions/v2", "W /real-time-response/entities/*"]),
     ("Defender for Endpoint  (defender_endpoint)", "Entra app: certificate or secret", ["R /api/alerts, /api/machines", "R /api/vulnerabilities/machinesVuln...", "R /api/advancedqueries/run", "W /api/machines/{id}/isolate | scan |", "  collectInvestigationPackage; /api/indicators"]),
@@ -232,7 +232,6 @@ tiles = [
     ("NIST NVD  (nvd)", "optional API key", ["R services.nvd.nist.gov", "  /rest/json/cves/2.0 (CVE ids only)"]),
     ("FIRST EPSS  (epss)", "none", ["R api.first.org/data/v1/epss"]),
     ("CISA KEV  (cisa_kev)", "none", ["R www.cisa.gov .../known_exploited_", "  vulnerabilities.json"]),
-    ("Threat-intel fusion  (threat_intel)", "per-source API key (opt-in)", ["VirusTotal v3, AbuseIPDB v2/check, OTX,", "URLhaus, ThreatFox, MalwareBazaar,", "GreyNoise, Shodan - external", "indicators only (internal withheld)"]),
 ]
 cols = [[], []]
 heights = [100, 100]

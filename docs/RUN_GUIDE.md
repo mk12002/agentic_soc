@@ -66,7 +66,7 @@ pip install -r requirements\dev.txt       # only for running the tests (§13)
 If PowerShell refuses to run `Activate.ps1`, allow local scripts once for your user:
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
-**The phishing ML engine** (your trained models: header, content, URL, attachment, threat intel, user behaviour;
+**The phishing ML engine** (your trained models: header, content, URL, attachment, user behaviour;
 the sandbox model only with a detonation host) runs automatically when its libraries are installed:
 
 ```powershell
@@ -264,7 +264,7 @@ After `demo`:
 | Where | What you should see |
 |---|---|
 | **Cases** | 10 cases: 7 phishing, 3 incidents. With an LLM configured (and loaded into the shell that runs `demo`), each case's Assessment is the model's written explanation; clear spam / safe reports and runs without a model keep the deterministic, cited summary. Verdicts, severities and actions are the same either way |
-| **Approvals** | 37 actions awaiting a decision (incident 18, phishing 16, vulnerability 3), with or without the ML engine |
+| **Approvals** | 34 actions awaiting a decision (incident 15, phishing 16, vulnerability 3), with or without the ML engine |
 | **Vulnerabilities** | 6 open findings; the CVE-2021-44228 (Log4Shell) campaign |
 | **Cloud posture** | Misconfigurations routed to their owning teams; the ownership mapping upload (resource / subscription -> team) for what the CMDB does not hold |
 | **Intelligence** | A situation brief, correlated findings, the riskiest users and hosts |
@@ -594,7 +594,7 @@ signed in (anonymous callers get only `{"status": "ok"}`) reports `audit_chain: 
 `service` mode; the
 scheduler's first pass runs the vulnerability job first, then incidents and phishing. `demo` can run while the
 scheduler is syncing (the two take turns on each stream) and gives the same figures as on a laptop (7 phishing and 3
-incident cases, 37 actions awaiting approval, 6 open vulnerabilities). Reports are stored in PostgreSQL
+incident cases, 34 actions awaiting approval, 6 open vulnerabilities). Reports are stored in PostgreSQL
 (`[REPORT] daily_exposure: db:reports/...`; Compose sets `SOC_BLOB_STORE=database`), so a report the scheduler
 container built downloads through the API container; `docker compose exec platform-api python -m soc_platform blobs
 check` lists every stored file as readable; and everything survives `docker compose restart`.

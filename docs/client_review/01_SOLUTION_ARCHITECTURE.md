@@ -36,7 +36,7 @@ exercised against the organisation's own tenants, volumes or users (covered by t
 | CyberDome platform | Ingests from the tools, resolves entities, runs the three workflows and the intelligence layer, presents cases and recommendations, executes approved actions, records everything in a tamper-evident audit chain |
 | Security tools | Read through their documented APIs with a dedicated, least-privilege service identity per tool; written to only for action types the organisation approves |
 | Organisation services | Entra ID (sign-in, app roles), the vault holding secrets, the SIEM / log platform receiving logs and audit exports, monitoring, optional Teams / Slack notifications, the LLM gateway |
-| Public intelligence | NIST NVD, FIRST EPSS and CISA KEV for vulnerability context (only CVE identifiers are sent); optional threat-intelligence sources, each enabled only with the organisation's approval |
+| Public intelligence | NIST NVD, FIRST EPSS and CISA KEV for vulnerability context (only CVE identifiers are sent). No outside threat-intelligence (indicator reputation) service is used |
 
 ## 3 Detailed architecture
 
@@ -52,7 +52,7 @@ every layer works - with identical figures and decisions - when it is switched o
 | Intelligence | Risk engine, 13 correlation rules, attack story, analyst assistant, situation brief, ATT&CK coverage, shadow IT, drift monitoring, report builder, compliance evidence pack | Cross-domain analysis on the shared picture; every figure computed in code |
 | Workflow domains | Phishing, incident, vulnerability (with cloud posture) | Case building, enrichment, deterministic scoring, recommendations |
 | Core services | Context store and entity resolution; cases and evidence; enrichment orchestrator; action layer; autonomy policy; audit chain; access management; encryption and retention; jobs and scheduler; connector configuration store; self-check | The governed foundation every workflow uses |
-| Connector SDK | 21 connectors | Uniform, rate-limited, resumable access to each tool; fixture mode for testing with the same parsing code |
+| Connector SDK | 20 connectors | Uniform, rate-limited, resumable access to each tool; fixture mode for testing with the same parsing code |
 | LLM gateway (optional) | Providers for OpenAI-compatible gateways, Azure OpenAI / AI Foundry and the Claude Messages API | Usage policy, pseudonymisation, approved-endpoint enforcement, grounding and numeric guardrails, circuit breaker, call log |
 | Persistence | PostgreSQL 16; encrypted blob store (in PostgreSQL with `SOC_BLOB_STORE=database`, or a volume) | All records; reported e-mail, generated reports and - when switched on - original vendor payloads, encrypted before they are written |
 
@@ -160,7 +160,6 @@ Only the hosts of the tools the organisation enables are needed.
 | `<hash>.canary.tools` | Thinkst Canary |
 | `<instance>.service-now.com` or `<site>.atlassian.net` | ServiceNow / Jira |
 | `services.nvd.nist.gov`, `api.first.org`, `www.cisa.gov` | Public vulnerability intelligence |
-| Approved threat-intelligence sources only | Indicator enrichment (optional) |
 | Internal: Rapid7 console (often port 3780), Delinea servers, the LLM gateway, Teams / Slack webhooks | Rapid7, Delinea, narrative, notifications |
 
 **No other destination is contacted.** In particular the platform never fetches a URL found in e-mail content (there

@@ -419,20 +419,11 @@ graph TD
 
     subgraph ProviderFanout[External Intelligence Providers]
         Queue --> AZS[Azure AI Search Semantic Search]:::api
-        Queue --> VT[VirusTotal adapter]:::api
-        Queue --> OTX[AlienVault OTX adapter]:::api
-        Queue --> Abuse[AbuseIPDB adapter]:::api
         Queue --> Phish[OpenPhish feed adapter]:::api
-        Queue --> MZ[MalwareBazaar adapter]:::api
-        Queue --> URLH[URLHaus adapter]:::api
     end
 
-    VT --> Parse[Normalize provider responses into common schema]:::proc
-    OTX --> Parse
-    Abuse --> Parse
+    AZS --> Parse[Normalize provider responses into common schema]:::proc
     Phish --> Parse
-    MZ --> Parse
-    URLH --> Parse
 
     Parse --> Reliability[Apply source reliability and recency weights]:::proc
     Reliability --> Consensus[Per IOC maliciousness consensus score]:::proc

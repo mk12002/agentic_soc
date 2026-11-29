@@ -4,7 +4,7 @@
 |---|---|
 | **Assessment date** | 2026-11-26 |
 | **System under test** | CyberDome platform, commit `82f56ba` plus the fixes listed in section 4 |
-| **Environment** | Windows Server 2025 demo host (AWS EC2), Python 3.12, SQLite; all 21 connectors in fake mode (vendor-shaped sample data, no live tool) |
+| **Environment** | Windows Server 2025 demo host (AWS EC2), Python 3.12, SQLite; all 21 connectors in fake mode at the time (20 since the threat-intel fusion connector was removed) (vendor-shaped sample data, no live tool) |
 | **Assessment type** | Internal white-box assessment: automated attack suites, live probing of a running instance, code review, dependency and static analysis |
 | **Status** | Every finding in the platform's code is fixed and retested. Open items are environment and operator actions (section 5) and the independent test (section 8) |
 
