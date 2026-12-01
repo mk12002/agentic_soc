@@ -68,9 +68,8 @@ The tuning draft was checked live against the real model with an overreaching re
 
 Administrators choose the model for each feature **by name** on the AI usage screen, from the models deployed on the
 organisation's endpoint (by default gpt-4.1-nano, gpt-4.1-mini and gpt-4.1; more are added with `SOC_LLM_MODELS`). The
-size above is only the default: the configured default deployment for that kind of work. *Check which models answer*
-sends each listed model a request of a few dozen tokens, so a model the endpoint does not serve is found before it is
-chosen. The organisation's **report writing guide** (Reports → Report style) is added to report-narrative prompts as
+size above is only the default: the configured default deployment for that kind of work. *Check these models answer*
+sends each model in use a request of a few dozen tokens, so a model the endpoint does not serve is found at once. The organisation's **report writing guide** (Reports → Report style) is added to report-narrative prompts as
 wording rules below the grounding rules: it shapes tone and terms only, and uncited statements and unsupported figures
 are still removed.
 

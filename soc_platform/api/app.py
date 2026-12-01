@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
@@ -2156,13 +2156,22 @@ def llm_policy_get(_: Principal = Depends(need(Perm.READ_AUDIT)), s: Session = D
             "models": pol["models"], "default_models": pol["default_models"]}
 
 
+class LlmModelsCheckBody(BaseModel):
+    # the models to check (the screen sends the ones features use: a provider's list can hold hundreds); none = all
+    models: list[Annotated[str, Field(max_length=64)]] = Field(default_factory=list, max_length=50)
+
+
 @app.post("/api/v1/admin/llm/models/check")
-def llm_models_check(p: Principal = Depends(need(Perm.MANAGE_ACCESS)), s: Session = Depends(db_session, scope="function")):
+def llm_models_check(body: LlmModelsCheckBody | None = None, p: Principal = Depends(need(Perm.MANAGE_ACCESS)),
+                     s: Session = Depends(db_session, scope="function")):
     """Send one tiny request to each listed model: which ones the endpoint really serves (a model that is not
     deployed would make every call of a feature fall back to the platform's own text)."""
     from soc_platform.llm.usage_policy import UsagePolicyStore
 
     listed = UsagePolicyStore(s, get_settings()).active()["models"]
+    if body and body.models:
+        wanted = set(body.models)
+        listed = [m for m in listed if m["name"] in wanted]
     s.commit()                                     # no write lock held while the endpoint answers
     gw = llm(s, p)
     results = (gw.probe(listed) if gw is not None else

@@ -567,9 +567,9 @@ platform's own cited text instead - nothing that matters changes. As shipped, ev
 on our sample workload, that's about five dollars a month for a small SOC and about twenty-six for a mid-size one. Your
 own figure shows on this screen once real volumes run.
 
-*(Only gpt-4.1-mini is deployed on the demo endpoint. **Check which models answer** will say **No** for the other two -
-"not deployed on the endpoint" - which is what the check is for. Don't choose them in a dropdown during the demo: that
-feature would fall back to the platform's own text.)*
+*(Only gpt-4.1-mini is deployed on the demo endpoint, so **Check these models answer** says **Yes** for it. Don't choose
+another model for a feature during the demo: that feature would fall back to the platform's own text, and the check
+would then say **No** - "not deployed on the endpoint" - which is what it is for.)*
 
 ---
 

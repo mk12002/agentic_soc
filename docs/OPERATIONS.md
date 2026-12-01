@@ -73,8 +73,8 @@ SOC_LLM_MONTHLY_TOKEN_BUDGET=50000000      # the starting monthly budget; admini
 
 **Budgets and limits are set by administrators on the AI usage screen** (*Govern -> AI usage*): the monthly and daily
 token budgets, per-person hourly / daily limits (with role and person overrides; 0 = no model text for that person),
-and per feature the model (by name, from `SOC_LLM_MODELS`), the longest answer and on/off; *Check which models
-answer* confirms which listed models the endpoint serves. Each change is versioned and audited and applies to
+and per feature the model (by name, from `SOC_LLM_MODELS`), the longest answer and on/off; *Check these models
+answer* confirms the endpoint serves each model in use. Each change is versioned and audited and applies to
 the next model call. Over a limit the platform answers without the model and tells the person why. The same screen
 shows use and cost per feature and per person and advises small or large per feature from measured quality figures.
 Details and sizing: [LLM_TOKENS_AND_COST.md](LLM_TOKENS_AND_COST.md) sections 4 and 4b.

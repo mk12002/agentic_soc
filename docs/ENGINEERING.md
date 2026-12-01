@@ -902,7 +902,8 @@ model (`SOC_LLM_DEPLOYMENT` / `SOC_LLM_DEPLOYMENT_SMALL`), the timeout and the d
 size of the work unless an administrator chose the feature's model (then that model's size): one small deployment serving
 both sizes once capped a deep analysis at 1,500 tokens and cut its answer off mid-JSON. The gateway passes the
 chosen deployment to the provider (`model=`); a model the endpoint does not serve fails that call and the
-deterministic text is used, so *Check which models answer* exists to find that before choosing.
+deterministic text is used, so *Check these models answer* (AI usage, *Models in use*) sends each model a feature
+uses a tiny request to find that. It checks only the models in use: a provider's list can hold hundreds.
 
 ### 12.2 Controls on every call
 

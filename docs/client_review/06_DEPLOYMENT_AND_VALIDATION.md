@@ -238,7 +238,7 @@ Confirmed before the platform is promoted beyond the read-only stage:
 | 3 | Role holders (propose vs approve separated), break-glass custodians | Phase 0 |
 | 4 | Retention periods per data class | Phase 0 |
 | 5 | Threat-intelligence sources: closed - none are used, no indicator leaves for reputation checks | Decided |
-| 6 | LLM gateway, the models offered per feature (`SOC_LLM_MODELS`, checked with *Check which models answer*), token allocation, pseudonymisation stays on | Phase 2 |
+| 6 | LLM gateway, the models offered per feature (`SOC_LLM_MODELS`, checked with *Check these models answer*), token allocation, pseudonymisation stays on | Phase 2 |
 | 7 | Notification channels and the severity threshold | Phase 2 |
 | 8 | Success-criteria targets (section 5) | Before phase 3 |
 | 9 | Action types approved for human-approved execution, and their write permissions | Phase 4 |

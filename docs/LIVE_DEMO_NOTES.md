@@ -1182,13 +1182,12 @@ changes.
     that kind of work), answer cap, on / off
 - **Budgets:** monthly and daily tokens, a warning at 80 %, and the longest answer for smaller / larger models
   (1,500 / 3,000 tokens).
-- **Models:** the models a feature can use - **gpt-4.1-nano, gpt-4.1-mini, gpt-4.1** by default - with their size,
-  their price per million tokens in and out (list prices: $0.10 / $0.40, $0.40 / $1.60, $2.00 / $8.00, editable) and
-  which work each is the default for. **Check which models answer** (admins) sends each a tiny request and shows
-  *Yes* with its latency, or *No* with the reason (*HTTP 404: this model is not deployed on the endpoint*). On the demo endpoint
-    only gpt-4.1-mini answers, so the other two say *No*. Run it before choosing: a feature set to a model your endpoint does
-  not serve falls back to the platform's own text on every call. More models are added with `SOC_LLM_MODELS` as
-  they are deployed.
+- **Models in use:** the models features use, each with its price per million tokens in and out (list prices:
+  gpt-4.1-mini $0.40 / $1.60, gpt-4.1 $2.00 / $8.00, gpt-4.1-nano $0.10 / $0.40; editable). **Check these models
+  answer** (admins) sends each a tiny request and shows *Yes* with its latency, or *No* with the reason (*HTTP 404:
+  this model is not deployed on the endpoint*). A feature set to a model your endpoint does not serve falls back to
+  the platform's own text on every call. Each feature's model box filters the provider's list as you type; more
+  models are added with `SOC_LLM_MODELS` as they are deployed.
 - **Limits per person:** everyone 100,000 tokens / hour and 400,000 / day by default. Overrides per role and per
   person; **0 = no model text for them**. Scheduled work counts only against the budgets, so one person can't starve
   it.
@@ -1201,8 +1200,8 @@ changes.
   - Timeouts: 10 s to connect; 30 s to read a short answer, 120 s for long reviews.
   - After 3 failures a circuit breaker uses the deterministic path for 60 s.
 - **"Which model?"** Chosen per feature, by name, on this screen: gpt-4.1-nano, gpt-4.1-mini or gpt-4.1, more as they
-  are deployed. In the demo the endpoint is Azure AI Foundry with gpt-4.1-mini deployed - so press *Check which models
-  answer* before picking another. In production, the endpoint the organisation approves - including **the client's
+  are deployed. In the demo the endpoint is Azure AI Foundry with gpt-4.1-mini deployed - so after picking another, press
+  *Check these models answer*. In production, the endpoint the organisation approves - including **the client's
   in-house LLM gateway**, through the OpenAI-compatible or Anthropic provider. Endpoints not on the approved list are
   refused (fail closed); model versions can be pinned per model and a mismatch is logged.
 - **"Can we add a model later?"** Yes: deploy it, add its name to `SOC_LLM_MODELS`, and it appears in every feature's
@@ -1685,7 +1684,7 @@ The typed text is always treated literally (no injection).
 |---|---|
 | The sign-in page fails or says dev sign-in is off | `.env` wasn't loaded in the shell that started the server. Restart with `scripts\serve_with_env.cmd` |
 | A page spins for 10-20 s | The model is writing (brief, deep analysis, report). *"This is the optional narrative - the computed view is already complete."* |
-| *Check which models answer* says **No** for gpt-4.1 and gpt-4.1-nano | Correct on the demo endpoint: only gpt-4.1-mini is deployed. *"That's the check doing its job."* |
+| *Check these models answer* says **No** for a model chosen for a feature | Correct on the demo endpoint: only gpt-4.1-mini is deployed. *"That's the check doing its job."* Set the feature back to the default. |
 | A figure on the page didn't update after someone else acted | The page shows what it loaded. Click another tab and back, or *Refresh* |
 | *Deep analysis unavailable* | No AI configured, or the budget is exhausted: *"the platform falls back automatically; the story is complete without it."* |
 | An approval is refused | Four-eyes, self-approval or a missing role: *"that's the control working."* Approve from Alice's window |

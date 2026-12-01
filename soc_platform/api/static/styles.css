@@ -166,6 +166,9 @@ a.status-pill { text-decoration: none; }
 .urgent-item:first-of-type { border-top: 0; }
 .urgent-item .t-title { overflow-wrap: anywhere; }
 .urgent-reason { display: inline-block; margin: 2px 6px 2px 0; padding: 1px 8px; border-radius: 12px; border: 1px solid var(--crit-bd); background: var(--surface, transparent); }
+.urgent-gist a { text-decoration: underline; overflow-wrap: anywhere; }
+.urgent-more > summary { cursor: pointer; margin-top: 6px; color: var(--crit); text-decoration: underline; }
+.urgent-more[open] > summary { margin-bottom: 4px; }
 .urgent-ok { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
 /* ---------------------------------------------------------------- page header */

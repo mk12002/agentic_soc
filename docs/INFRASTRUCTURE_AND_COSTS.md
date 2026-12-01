@@ -8,7 +8,7 @@ traced: each number carries a tag.
 | Tag | Meaning |
 |---|---|
 | **[M]** | **Measured** by running the platform (test estates, real PostgreSQL, real LLM). Re-runnable; the command is named. |
-| **[P]** | **List price** read on **2026-10-18** from the vendor: Azure Retail Prices API (`prices.azure.com`, region Central India, USD, pay-as-you-go unless stated) and Anthropic's published API prices. Excludes tax, support plans and negotiated discounts. |
+| **[P]** | **List price** read from the vendor: infrastructure from the AWS Price List (region us-east-1, US East (N. Virginia), USD; EC2 and Savings Plans published 2026-11-24, RDS 2026-11-27, read **2026-11-30**), checked against the organisation's AWS Pricing Calculator export of 2026-11-29; LLM prices from Azure OpenAI's and Anthropic's published prices (2026-10-18). Excludes tax, support plans and negotiated discounts. |
 | **[A]** | **Assumption** - stated, with the formula, so it can be replaced by the organisation's own numbers. |
 
 Companion documents: `HIGH_AVAILABILITY.md` (failover design and drill), `LLM_TOKENS_AND_COST.md` (token
@@ -21,13 +21,13 @@ measurement method), `CLIENT_DEPLOYMENT_GUIDE.md` (per-tool permissions and setu
 | Question | Answer | Basis |
 |---|---|---|
 | What does it run on? | Two small application services (API, scheduler) and **one PostgreSQL database**. The agreed hosting is **Windows Server** (Python 3.13, the services as scheduled tasks, IIS in front: `CLIENT_DEPLOYMENT_GUIDE.md` section 1A); the same application also ships as container images. Nothing else is required. | Architecture |
-| Recommended hosting | **Azure** (the organisation's identity, Defender, Sentinel and Azure OpenAI are already there): two Windows Server VMs in two zones and a zone-redundant managed PostgreSQL. On premises is fully supported with the same install. | Section 9, 10.1b |
-| Monthly infrastructure, production HA | **Windows hosts, small SOC: ≈ $723 on demand, ≈ $520 with 1-year reservations, ≈ $413 with 3-year (lean HA, section 10.1b; ≈ $588 / $385 / $279 when the organisation's Windows Server licences cover the VMs - Azure Hybrid Benefit).** Linux hosts, the same design: ≈ $554 / $351 (section 10.1a). Small-to-mid with Kubernetes: **≈ $701 pay-as-you-go; ≈ $470 with 1-year reservations** (Azure, small-to-mid SOC, every component redundant across three availability zones). Large SOC: ≈ $1,386 / $924. Add $389 for a dedicated WAF **only if** the console is reachable from the internet. | [P] section 10.1 |
+| Recommended hosting | **AWS**, priced in US East (N. Virginia): two Windows Server EC2 hosts in two Availability Zones behind a load balancer, and Amazon RDS for PostgreSQL Multi-AZ. Sign-in stays with Entra ID; the Microsoft tools and the LLM endpoint are reached over HTTPS. On premises is fully supported with the same install. | Section 9, 10.1 |
+| Monthly infrastructure, production HA | **≈ $482 on demand, ≈ $354 with 1-year commitments, ≈ $265 with 3-year** (the agreed Windows design with a current-generation database class, every line included; section 10.1). The organisation's AWS Pricing Calculator estimate is **$548.75** a month ($585.67 with the disks, load balancer, logs and secrets it leaves out); its database class `db.m1.large` is previous-generation, and the price list puts that line $40.15 below the export (section 10.1). Linux hosts: ≈ $437 / $309. Large SOC: ≈ $1,176 / $914. Add ≈ $30 for AWS WAF **only if** the console is reachable from the internet. | [P] section 10.1 |
 | Monthly LLM cost | **$5-$26 (small / mid SOC) on gpt-4.1-mini**; $1.50-$7.50 on Claude Haiku 5.5; about $93-$100 on premium models for a mid SOC. Capped by a hard budget. | [M] tokens x [P] prices, section 11 |
 | Storage | **About 5.7 KB per stored record**, all indexes and links included. A mid-size SOC needs roughly 30-60 GB for a full year. | [M] section 5 |
 | Capacity | 100 concurrent analysts served at 150 requests/s with no error by four server processes on a laptop; sync of 21,691 records in 6 minutes on PostgreSQL. A real SOC's load is a fraction of this. | [M] section 6 |
 | Is the tools' data copied into a data lake? | **No.** Each tool record is normalised in memory, then stored once in PostgreSQL in a common shape and linked to one host or person. Only security-relevant records are kept; the SIEM remains the log archive. | Section 4 |
-| Can it go down? | No single point of failure: 2+ replicas of everything across three zones, zone-redundant PostgreSQL (Microsoft SLA about 99.99 %, failover in 60-120 s with no data loss), a dead scheduler's job taken over within 120 s. Each of these choices is justified with its cost in section 10.2. | [P] section 10.2, `HIGH_AVAILABILITY.md` |
+| Can it go down? | No single point of failure: two hosts in two Availability Zones behind a load balancer, RDS PostgreSQL Multi-AZ with a synchronous standby and automatic failover (AWS SLA 99.95 %, against 99.5 % for a single instance), a dead scheduler's job taken over within 120 s. Each of these choices is justified with its cost in section 10.2. | [P] section 10.2, `HIGH_AVAILABILITY.md` |
 | Does the AI decide anything? | No. Figures, verdicts and actions are computed in code; the model only writes narrative, and the platform works the same with it switched off. | Design rule, tested |
 
 ---
@@ -38,7 +38,7 @@ measurement method), `CLIENT_DEPLOYMENT_GUIDE.md` (per-tool permissions and setu
 |---|---|---|---|
 | `soc-api` | The API and the analyst console (Python 3.13 on Windows hosts, 3.11 in the container image; FastAPI, uvicorn) | 1 vCPU / 1-2 GB per pod (1 worker process) | 2-4 (autoscaled on CPU); 3-4 on Azure, one per zone |
 | `soc-scheduler` | The scheduled jobs: syncs, investigations, correlation, reports, retention, notifications | 0.25 vCPU requested / 1-2 GB (mostly waits on the tools' APIs) | 2 |
-| PostgreSQL 16 | **All** state: records, cases, actions, audit chain, stored e-mails and reports | 2 vCore / 8 GB and 64 GiB for a small-to-mid SOC; 4 vCore / 16 GB and 256 GiB for a large SOC (sections 5, 10.1) | 1 primary + 1 synchronous standby in another zone (cloud) or 3-node cluster (on-prem) |
+| PostgreSQL 16 | **All** state: records, cases, actions, audit chain, stored e-mails and reports | 2 vCPU / 8 GiB and 100 GB for a small-to-mid SOC (`db.m6i.large` on AWS); 4 vCPU / 16 GiB and 256 GB for a large SOC (sections 5, 10.1) | 1 primary + 1 synchronous standby in another zone (cloud) or 3-node cluster (on-prem) |
 | Ingress / WAF | TLS termination; a web application firewall when the console is internet-facing | the organisation's existing gateway or an internal load balancer; a dedicated WAF only if internet-facing (section 10.2, D5) | 2+ / managed |
 | Secrets store | Database URL, data-encryption key, API keys | managed service (Key Vault) or the organisation's vault | managed |
 | Optional: phishing ML engine | Trained models for e-mail analysis, offline | runs inside the API image when enabled | with the API |
@@ -183,9 +183,9 @@ A daily retention job applies these in batches; its report and audit entry say h
 
 | Item | How |
 |---|---|
-| Encryption at rest | Stored e-mails, reports and raw payloads encrypted with the organisation's key (Fernet, rotatable); the database volume encrypted by the platform (Azure) or the storage layer (on-prem) |
+| Encryption at rest | Stored e-mails, reports and raw payloads encrypted with the organisation's key (Fernet, rotatable); the database volume encrypted by the managed database (RDS encryption at rest, chosen when the instance is created) or the storage layer (on-prem) |
 | Integrity | Stored files carry a SHA-256 checked on every read; the audit log is hash-chained and verified hourly |
-| Backup | PostgreSQL point-in-time recovery (Azure: built-in, retention configurable from 7 to 35 days; on-prem: base backups + continuous WAL to a second site). With the database file store, the database backup is the only backup needed |
+| Backup | PostgreSQL point-in-time recovery (AWS: RDS automated backups, free up to the provisioned storage; on-prem: base backups + continuous WAL to a second site). With the database file store, the database backup is the only backup needed |
 | Key escrow | The data key held in two places; without it stored e-mails and reports cannot be decrypted |
 
 ---
@@ -262,191 +262,173 @@ scenarios in the organisation's data-types workbook.
 
 ## 9. On premises or cloud?
 
-| Factor | Azure (recommended) | On premises |
+| Factor | AWS (recommended; priced in section 10) | On premises |
 |---|---|---|
-| Fit with existing estate | Entra ID, Defender, Sentinel and Azure OpenAI are already in Microsoft's cloud; same identity, logging and network policies | Fits if the organisation runs Kubernetes and PostgreSQL operations in-house |
-| Where the data comes from | 15 of 20 connectors call SaaS or public services: the data is already in Microsoft's and the vendors' clouds | Still pulled from the same SaaS APIs over the internet |
-| High availability | Zone-redundant PostgreSQL with automatic failover, managed; AKS across 3 zones | 3-node PostgreSQL cluster (CloudNativePG) and 3 Kubernetes nodes the organisation operates |
-| Operations effort [A] | ≈ 1 person-day/month: image updates, reviewing alerts; the database, its patching, backups and failover are managed | ≈ 3-4 person-days/month: OS, Kubernetes and PostgreSQL upgrades, backup and restore drills, storage, hardware lifecycle |
-| Time to production [A] | days, from the Kubernetes package and a managed database | weeks, if a Kubernetes and PostgreSQL platform must first be built |
-| Connectivity to on-prem tools | Needs the existing private link (VPN / ExpressRoute) for the Rapid7 console and self-hosted Delinea | Local |
-| Cash cost | **$520-$723/month** for lean HA on Windows hosts, small SOC ([P], section 10.1b); $470-$701 with Kubernetes, small-to-mid SOC (10.1) | Hardware or VM capacity at internal rates + people time; Windows Server licences for Windows hosts (under the organisation's agreement); everything else open source |
-| Data residency | The organisation chooses the Azure region (prices here: Central India) | On site |
+| Fit with existing estate | The platform needs two Windows Server hosts and one PostgreSQL database: on AWS these are standard services (EC2, RDS for PostgreSQL). Sign-in stays with Entra ID; Defender, Sentinel and the LLM endpoint are reached over HTTPS from AWS exactly as from anywhere else | Fits if the organisation runs Windows Server and PostgreSQL operations in-house |
+| Where the data comes from | 15 of 20 connectors call SaaS or public services: the data is already in the vendors' clouds (Microsoft's for Entra, Defender and Sentinel) | Still pulled from the same SaaS APIs over the internet |
+| High availability | RDS PostgreSQL Multi-AZ: a synchronous standby in a second Availability Zone with automatic failover, managed; two EC2 hosts in two zones behind an Application Load Balancer | 3-node PostgreSQL cluster (CloudNativePG) and 3 Kubernetes nodes, or two Windows hosts with a primary / standby PostgreSQL pair, that the organisation operates |
+| Operations effort [A] | ≈ 1 person-day/month: Windows patching of two hosts (one at a time), platform updates, reviewing alerts; the database, its patching, backups and failover are managed | ≈ 3-4 person-days/month: OS and PostgreSQL upgrades, backup and restore drills, storage, hardware lifecycle |
+| Time to production [A] | days: two Windows hosts installed with `deploy/windows/install.ps1` and a managed database | weeks, if servers and a PostgreSQL pair must first be built |
+| Connectivity to on-prem tools | Needs a private link (Site-to-Site VPN or Direct Connect) for the Rapid7 console and self-hosted Delinea | Local |
+| Cash cost | **$354-$482/month** for the agreed design, small-to-mid SOC (1-year commitments / on demand; **$265** on 3-year terms; [P], section 10.1) | Hardware or VM capacity at internal rates + people time; Windows Server licences for Windows hosts (under the organisation's agreement); everything else open source |
+| Data residency | The organisation chooses the AWS region (prices here: US East, N. Virginia) | On site |
 
-**When on premises is the better choice:** the organisation already runs a Kubernetes platform and PostgreSQL with
+**When on premises is the better choice:** the organisation already runs a virtualisation platform and PostgreSQL with
 on-call operations and spare capacity; policy forbids hosting security data in a public cloud; or the internal cost
 of the capacity in section 10.3 plus the people time is below the cloud figure. **Break-even:** on premises is
-cheaper in cash when *(6-9 VMs' worth of capacity + 1-2 TB of storage + 3-4 person-days a month)* costs the
-organisation less than about **$470 a month** (the 1-year-reserved cloud figure). Even with the hardware free, that
-means platform operations at under **$120-$155 per person-day** ($470 / 4 and $470 / 3) - so on premises is chosen for
+cheaper in cash when *(the hosts' capacity + 1-2 TB of backup storage + 3-4 person-days a month)* costs the
+organisation less than about **$354 a month** (the 1-year cloud figure). Even with the hardware free, that means
+platform operations at under **$89-$118 per person-day** ($354 / 4 and $354 / 3) - so on premises is chosen for
 policy or existing-platform reasons, rarely for cash.
 
-The application is identical in both: the same container image, the same Kubernetes base, an `azure` or `onprem`
-overlay (`deploy/kubernetes`). Moving later in either direction is a database restore plus applying the other overlay.
+The application is identical in both: the same Windows installer (`deploy/windows`) or the same container image.
+The Kubernetes package ships `azure` and `onprem` overlays (`deploy/kubernetes`); an AWS (EKS) overlay is not
+packaged. Moving later in either direction is a database restore plus the same install.
 
 ---
 
 ## 10. Infrastructure costs
 
-### 10.1 Azure - monthly [P]
+### 10.1 AWS - the agreed hosting, monthly [P]
 
-730 hours a month. Unit prices from the Azure Retail Prices API, Central India, 2026-10-18. **Recommended** is the
-production configuration for a small-to-mid SOC (up to the mid-size profile of section 5: about 5,000 staff, 10,000
-stored records a day); **Large SOC** is the same design with more headroom; **Pilot** has no redundancy.
+**The organisation's estimate.** The AWS Pricing Calculator estimate exported on 2026-11-29 (US East, N. Virginia)
+prices the agreed design - two Windows Server hosts and a Multi-AZ PostgreSQL database:
 
-| Item | Unit price [P] | **Recommended HA**, pay-as-you-go | **Recommended HA**, 1-year reserved | Large SOC HA, pay-as-you-go | Large SOC HA, 1-year reserved | Pilot (no HA), pay-as-you-go |
-|---|---|---|---|---|---|---|
-| AKS cluster management | Standard tier $0.10/h; Free tier $0 | Standard: $73.00 | $73.00 | $73.00 | $73.00 | Free: $0 |
-| Nodes | D2s_v5 (2 vCPU, 8 GB) $0.101/h, reserved $546/yr; D4s_v5 (4 vCPU, 16 GB) $0.202/h, reserved $1,092/yr | 3 x D2s_v5, one per zone: $221.19 | $136.50 | 3 x D4s_v5: $442.38 | $273.00 | 2 x D2s_v5: $147.46 |
-| PostgreSQL Flexible Server compute, General Purpose (Ddsv5) | $0.1255 per vCore-hour; reserved $660 per vCore-year; the standby is billed like the primary | 2 vCore + zone-redundant standby: $366.46 | $220.00 | 4 vCore + zone-redundant standby: $732.92 | $440.00 | 2 vCore, no standby: $183.23 |
-| PostgreSQL storage (primary and standby) | $0.131/GB-month | 64 GiB x 2: $16.77 | $16.77 | 256 GiB x 2: $67.07 | $67.07 | 64 GiB: $8.38 |
-| Backup storage (point-in-time restore, 7-35 days) | free up to 100 % of provisioned storage, then $0.095/GB-month | $0 | $0 | $0 | $0 | $0 |
-| Ingress | the organisation's existing Application Gateway or an internal load balancer [A] | $0 | $0 | $0 | $0 | $0 |
-| Log Analytics | $3.22/GB (the 5 GB monthly free allowance is per billing account; assumed already used) | 5 GB [A]: $16.10 | $16.10 | 15 GB [A]: $48.30 | $48.30 | 2 GB [A]: $6.44 |
-| Key Vault | $0.03 per 10,000 operations | ≈700k ops [A]: $2.10 | $2.10 | $2.10 | $2.10 | $2.10 |
-| Container Registry | Basic $0.1666/day; Standard $0.6666/day | Basic: $5.07 | $5.07 | Standard: $20.28 | $20.28 | Basic: $5.07 |
-| **Total infrastructure** | | **$700.69** | **$469.54** | **$1,386.05** | **$923.75** | **$352.68** |
-| *Optional:* dedicated Application Gateway WAF v2 - only if the console is internet-facing | $0.504/h + $0.0144 per capacity unit-hour | +$388.94 (2 CU) | +$388.94 | +$409.97 (4 CU) | +$409.97 | - |
+| Calculator line | Configuration, as exported | Per month |
+|---|---|---|
+| Amazon EC2 | 2 x `t3.large` (2 vCPU, 8 GiB), Windows Server, shared tenancy, consistent workload, pricing strategy 1-year No Upfront, detailed monitoring off, no data transfer entered | $127.90 |
+| Amazon RDS for PostgreSQL | 1 x `db.m1.large`, Multi-AZ, 100 GB General Purpose SSD (gp3), on demand, 100 % utilised | $420.85 |
+| **Total** | upfront $0 | **$548.75** ($6,585.00 for 12 months) |
 
-Not included: tax, the Azure support plan, private connectivity to on-premises tools (usually already in place), the
-cluster's own load-balancer rules, and network egress (API traffic is small: even 50,000 records a day at 5 KB each is
-about 250 MB/day [A]). Three-year reservations cut the node and database lines further ($1,048 per D2s_v5 node and
-$1,319 per vCore for 3 years [P]). Backup stays free while the backups fit in the provisioned storage: with 7 days'
-retention, a mid-size SOC's database (27 GB after 400 days, section 5) and its daily changes fit in 64 GiB [A];
-geo-redundant backup (decision D6) is billed for the part above the provisioned size.
+**Checked against AWS's price lists** (us-east-1; EC2 and Savings Plans published 2026-11-24, RDS 2026-11-27,
+read 2026-11-30):
+
+- **EC2 matches exactly.** The Compute Savings Plan rate, 1-year No Upfront, for a Windows `t3.large` is $0.0876/h:
+  2 x 730 h = $127.90. On demand it is $0.1108/h ($161.77). An EC2 Instance Savings Plan or a standard reserved
+  instance ($0.0798/h, $116.51) is $11.39 cheaper but ties the commitment to the t3 family in this region.
+- **RDS does not.** `db.m1.large` Multi-AZ PostgreSQL lists at $0.49/h ($357.70), plus 100 GB of Multi-AZ gp3 at
+  $0.23/GB-month ($23.00): **$380.70**, $40.15 less than the export. The export's summary does not show what makes up
+  the difference; re-open the estimate to see it.
+- **`db.m1.large` is a previous-generation class** (2 vCPU, 7.5 GiB) with no reserved pricing in the price list. A
+  current class of the same size costs less: `db.m6i.large` Multi-AZ (2 vCPU, 8 GiB) $0.356/h = $259.88 on demand,
+  $166.44 with a 1-year reserved instance; `db.m7g.large` (Graviton) $246.01 on demand, $189.44 reserved. Check that
+  the PostgreSQL version chosen is offered on the class.
+- **The export leaves out what a running deployment also needs:** the hosts' disks, a load balancer in front of the
+  two hosts, logs and secrets - $36.92 a month together (the table below).
+
+**The full estimate.** 730 hours a month; list prices, USD, excluding tax, the AWS Support plan and negotiated
+discounts. **Recommended** is the agreed design with a current-generation database class; the last column is the
+organisation's export with the missing lines added.
+
+| Item | Unit price [P] | **Recommended**, on demand | **Recommended**, 1-year | **Recommended**, 3-year | Calculator export + missing lines |
+|---|---|---|---|---|---|
+| 2 EC2 `t3.large` Windows (2 vCPU, 8 GiB), one per Availability Zone, each running the platform (API, console, scheduler) behind IIS | $0.1108/h on demand; Compute Savings Plan No Upfront $0.0876/h (1-year), $0.0689/h (3-year); Windows licence included | $161.77 | $127.90 | $100.59 | $127.90 |
+| RDS for PostgreSQL, Multi-AZ (primary + synchronous standby in another zone) | `db.m6i.large` $0.356/h; reserved $0.228/h (1-year, No Upfront), $3,760 per 3 years (All Upfront, / 36) | $259.88 | $166.44 | $104.44 | `db.m1.large` with its storage, as exported: $420.85 |
+| RDS storage, 100 GB gp3, Multi-AZ | $0.23/GB-month | $23.00 | $23.00 | $23.00 | (in the line above) |
+| RDS backup storage (automated backups, point-in-time restore) | free up to 100 % of the provisioned storage per region, then $0.095/GB-month | $0 | $0 | $0 | $0 |
+| 2 EBS gp3 root volumes, 50 GB each [A] | $0.08/GB-month | $8.00 | $8.00 | $8.00 | $8.00 |
+| Application Load Balancer, 1 LCU on average [A] | $0.0225/h + $0.008 per LCU-hour | $22.27 | $22.27 | $22.27 | $22.27 |
+| CloudWatch Logs, 5 GB a month ingested and kept [A] | $0.50/GB ingested, $0.03/GB-month stored | $2.65 | $2.65 | $2.65 | $2.65 |
+| Secrets Manager, 10 secrets [A] | $0.40 per secret-month (+ $0.05 per 10,000 calls) | $4.00 | $4.00 | $4.00 | $4.00 |
+| **Total infrastructure** | | **$481.57** | **$354.26** | **$264.95** | **$585.67** |
+| *Optional:* AWS WAF on the load balancer - only if the console is internet-facing | $5 per web ACL-month + $1 per rule-month + $0.60 per million requests | +$29.71 (5 rules, 32.85 M requests [A]) | +$29.71 | +$29.71 | +$29.71 |
+
+Twelve months: **$4,251.12** with 1-year commitments, against $7,028.04 for the export with the missing lines. The
+3-year database reservation is paid up front ($3,760); every other commitment above is No Upfront.
+
+Not included: tax, the AWS Support plan, private connectivity to on-premises tools (VPN or Direct Connect, usually
+already in place), and data transfer (API traffic is small: even 50,000 records a day at 5 KB each is about 250 MB a
+day [A]; traffic between the hosts and the database crosses zones and is billed per GB, not priced here). The Windows
+Server licence is included in the host prices: it is $0.0276/h per `t3.large` against Linux, **$40.30 a month for
+the two hosts**, on demand and with the Savings Plan alike.
+
+**CPU credits.** T3 instances run in *unlimited* mode by default: if a host's CPU averaged over 24 hours stays above
+its baseline, the surplus is billed at **$0.096 per vCPU-hour on Windows** (AWS). Both hosts busy all month would add
+$280.32, so watch the `CPUSurplusCreditsCharged` metric in the first month. If surplus appears, `m6i.large` Windows
+has no credit model: $0.188/h on demand, $0.16253/h on a 1-year Compute Savings Plan ($118.65 a month per host).
 
 **Lowering the bill.** These are list prices, not fixed prices. With the same high-availability design:
 
-| Lever | Recommended HA, per month | How |
+| Lever | Recommended, per month | How |
 |---|---|---|
-| Pay-as-you-go (the table above) | $700.69 | - |
-| 1-year reservations (nodes, database) | $469.54 | the table above |
-| 3-year reservations | **≈ $346.93** | nodes 3 x $1,048 / 36 = $87.33, database 4 vCore x $1,319 / 36 = $146.56 (primary + standby), the other lines unchanged at $113.04 [P] |
-| The organisation's Microsoft agreement | lower again | Enterprise Agreement / Azure commitment discounts apply on top of list price; not known here |
-| An existing shared AKS cluster and registry | minus $73 + most of the $221 nodes | the platform needs about 4 vCPU of pod requests (section 2) on a cluster that already has an SLA and spare capacity |
-| Right-size after measuring | depends | sizes here are generous for the mid profile; `load_test.py` and `measure_scale.py` against the real environment (section 14) |
+| On demand (the table above) | $481.57 | - |
+| 1-year commitments | $354.26 | Compute Savings Plan for the hosts, reserved instance for the database |
+| 3-year commitments | **$264.95** | the same for 3 years; the database reservation paid up front |
+| `db.m7g.large` instead of `db.m6i.large` | $13.87 less on demand, $23.00 more reserved 1-year | only worth it without a reservation |
+| The organisation's AWS agreement | lower again | private pricing / enterprise discounts apply on top of list price; not known here |
+| Right-size after measuring | depends | sizes here carry the mid profile with margin; `load_test.py` and `measure_scale.py` against the real environment (section 14) |
 
-Savings that **reduce availability** (acceptable for a pilot, not for production): no zone-redundant standby
-(-$191.61 pay-as-you-go), two nodes instead of three (-$73.73), AKS Free tier (-$73.00) - section 10.2 says what each
-one costs in resilience. The pilot configuration without redundancy is $352.68.
+Savings that **reduce availability** (acceptable for a pilot, not for production): a Single-AZ database (-$141.44
+on demand, -$94.72 with 1-year reservations), one host instead of two (-$80.88 on demand, -$63.95 with the Savings
+Plan, and the load balancer is then optional) - section 10.2 says what each one costs in resilience. The pilot
+configuration without redundancy is $194.50 (section 10.1a).
 
-**Where the money goes (recommended, pay-as-you-go):** the database with its standby 55 %, the three nodes 32 %, the
-AKS SLA 10 %, everything else 3 %.
+**Where the money goes (recommended, on demand):** the database with its standby and storage 58.7 %, the two hosts
+33.6 %, everything else 7.7 %.
 
 **Sizing basis - why this size is enough:**
 
 | Component | Load it must carry | Measured capacity | Margin |
 |---|---|---|---|
-| API, 3 pods x 1 worker on 2-vCPU nodes | A mid-size SOC with 25 analysts on screen at once, each page view making about 5 API calls every 10 s [A]: **≈ 12.5 requests/s** | One worker process saturates at **43 requests/s** [M] (`OPERATIONS.md`); four served 100 analysts at 150 requests/s with no error [M] | One pod carries the assumed load 3 times over; three run for availability, and a zone loss leaves two |
-| Scheduler, 2 pods x 0.25 vCPU | Syncs every 2-5 minutes, pipelines every 10 minutes | At 40x the demo, the incident pipeline took 45 s and was mostly waiting on the tools' rate budgets [M] | CPU is not the limit; the vendors' rate limits are |
-| Database, 2 vCore / 8 GB, 64 GiB | 10,000 records a day [A] = **0.12 records/s**; **27 GB** after 400 days | 60 records/s synced into PostgreSQL on a laptop [M] | Writes about 500x; storage 2.4x, with storage auto-grow on |
-| Large SOC | 50,000 records a day (0.6/s), 155 GB after 400 days [A] | same | 4 vCore, 256 GiB and 4-vCPU nodes for headroom |
+| The platform on each of the 2 hosts (2 vCPU, 8 GiB) | A mid-size SOC with 25 analysts on screen at once, each page view making about 5 API calls every 10 s [A]: **≈ 12.5 requests/s** | One worker process saturates at **43 requests/s** [M] (`OPERATIONS.md`); four served 100 analysts at 150 requests/s with no error [M] | One host carries the assumed load 3 times over; two run for availability, and a zone loss leaves one |
+| Scheduler (built into the platform process on each host) | Syncs every 2-5 minutes, pipelines every 10 minutes | At 40x the demo, the incident pipeline took 45 s and was mostly waiting on the tools' rate budgets [M] | CPU is not the limit; the vendors' rate limits are |
+| Database `db.m6i.large`, 2 vCPU / 8 GiB, 100 GB | 10,000 records a day [A] = **0.12 records/s**; **27 GB** after 400 days | 60 records/s synced into PostgreSQL on a laptop [M] | Writes about 500x; storage 3.7x |
+| Large SOC | 50,000 records a day (0.6/s), 155 GB after 400 days [A] | same | `db.m6i.xlarge`, 256 GB and 4-vCPU hosts (10.1a) |
 
-**Not yet measured:** the 2-vCore managed database and 2-vCPU nodes themselves. Before go-live, run
-`scripts/load_test.py` and `scripts/measure_scale.py --db <the Azure server>` against the provisioned environment;
-moving to the large size is a setting change (Microsoft: scaling database compute causes a short downtime even with
-HA, so schedule it).
+**Not yet measured:** the provisioned hosts and database themselves. Before go-live, run `scripts/load_test.py` and
+`scripts/measure_scale.py --db <the RDS endpoint>` against the provisioned environment; moving to the large size is
+an instance-class change (schedule it in a maintenance window).
 
-### 10.1a Lean HA for a small SOC - no Kubernetes [P]
+### 10.1a Other sizes on AWS [P]
 
-At a small SOC's volume (the small profile of section 5, or an organisation's own ticket counts well below it) the
-application tier needs very little: the cost of 10.1 is the redundant database and the Kubernetes machinery, not
-capacity. The lean design keeps the guarantee that matters - **the database survives a zone with no committed data
-lost** - and runs the two application services on two plain VMs instead of a cluster. Unit prices from the Azure
-Retail Prices API, Central India, read **2026-10-21** (VMs) and 2026-10-18 (the rest, as in 10.1):
+Same unit prices as 10.1; every line of 10.1 is included.
 
-| Item | Unit price [P] | Lean HA, on demand | 1-year reserved | 3-year reserved |
+| Configuration | What changes against 10.1 | On demand | 1-year | 3-year |
 |---|---|---|---|---|
-| 2 VMs `Standard_D2s_v5` (2 vCPU, 8 GB), one per availability zone, each running the API and the scheduler | $0.101/h; reserved $546 per year, $1,048 per 3 years | $147.46 | $91.00 | $58.22 |
-| PostgreSQL Flexible Server, General Purpose 2 vCore + zone-redundant standby | as 10.1 | $366.46 | $220.00 | $146.56 |
-| PostgreSQL storage, primary and standby | as 10.1 | $16.77 | $16.77 | $16.77 |
-| Log Analytics 5 GB, Key Vault, Container Registry Basic | as 10.1 | $23.27 | $23.27 | $23.27 |
-| Load balancing | the organisation's existing Application Gateway or load balancer [A] | $0 | $0 | $0 |
-| **Total** | | **$553.96** | **$351.04** | **$244.82** |
+| **Recommended** (10.1) | - | **$481.57** | **$354.26** | **$264.95** |
+| Linux hosts, the same design | 2 x `t3.large` Linux ($0.0832/h; Savings Plan $0.06 / $0.0413), root volumes 2 x 20 GB ($3.20), the container images in ECR (2 GB, $0.20): each host runs the API and scheduler services of `deploy/docker-compose.yml` (not its `postgres` service) pointed at RDS | $436.67 | $309.36 | $220.06 |
+| Large SOC | 2 x `m6i.xlarge` Windows (4 vCPU, 16 GiB; $0.376/h, Savings Plan $0.32506 / $0.28137), `db.m6i.xlarge` Multi-AZ ($0.712/h; reserved $0.456/h, $7,520 per 3 years), 256 GB ($58.88), 2 LCU ($28.11), 15 GB of logs ($7.95) | $1,175.66 | $914.41 | $726.63 |
+| Pilot, no redundancy: one Windows host with PostgreSQL on it (`setup_postgres.ps1`) | 1 x `t3.xlarge` Windows (4 vCPU, 16 GiB; $0.24/h, Savings Plan $0.1936 / $0.1562), a 50 GB root and a 128 GB data volume ($14.24), 2 GB of logs ($1.06), secrets ($4.00); no load balancer, no managed database | $194.50 | $160.63 | $133.33 |
 
-Against 10.1's recommended configuration that is $146.73 less on demand, $118.50 less with 1-year reservations and
-$102.11 less with 3-year reservations. What it gives up: the managed Kubernetes control plane's self-healing and
-autoscaling, and zero-downtime rolling deploys (a deploy updates one VM at a time). What it keeps: two copies of the
-application in two zones (a job on a failed VM is taken over within one 120 s lease, `test_high_availability.py`),
-the zone-redundant database (D1), point-in-time backups. Stored e-mails and reports must be in the database
-(`SOC_BLOB_STORE=database`), as in 10.1. **Deployment:** each VM runs only the API and scheduler services of `deploy/docker-compose.yml`
-(not its `postgres` service) with `SOC_DATABASE_URL` pointed at the managed server - the smallest deployment without
-a single point of failure in `HIGH_AVAILABILITY.md` section 3.3. D2s_v5 is chosen over the burstable B2ms ($0.0896/h, no
-reservation listed in Central India on 2026-10-21) because reserved it is cheaper and its CPU is not credit-limited.
-
-**Pilot, no redundancy:** one `Standard_B2ms` VM ($0.0896/h = $65.41) and PostgreSQL Flexible Server Burstable B2s
-($0.098/h = $71.54; Burstable cannot have an HA standby) with 64 GiB storage ($8.38) and the same $23.27 of logs,
-vault and registry: **≈ $168.60 a month** on demand. A zone outage means a point-in-time restore (minutes to hours).
-Neither burstable size has been measured with the platform: run `scripts/load_test.py` and
-`scripts/measure_scale.py` against it, as for every size in this section.
-
-### 10.1b Lean HA on Windows hosts - the agreed hosting [P]
-
-The same lean design as 10.1a with the application on **Windows Server** VMs (`CLIENT_DEPLOYMENT_GUIDE.md` section
-1A): each VM runs the platform as scheduled tasks behind IIS; the database is the same zone-redundant managed
-PostgreSQL. Unit prices from the Azure Retail Prices API, Central India, read **2026-11-24**: `Standard_D2s_v5`
-Windows $0.193/h against $0.101/h for Linux, so the Windows Server licence adds **$0.092/h per 2-vCPU VM ($67.16 a
-month)**. Reservations cover compute only - the licence part is still paid hourly - unless the organisation's existing
-Windows Server licences with Software Assurance cover the VMs (**Azure Hybrid Benefit**: the licence part is $0).
-Windows Server images use a 127 GiB operating-system disk (Premium SSD P10, $19.71 a month); 10.1a's Linux figures
-leave the operating-system disks out. No container registry is needed on Windows hosts.
-
-| Item | Unit price [P] | On demand | 1-year reserved | 3-year reserved | With Azure Hybrid Benefit (1-year) |
-|---|---|---|---|---|---|
-| 2 VMs `Standard_D2s_v5` Windows (2 vCPU, 8 GB), one per availability zone, each running the API and the scheduler | $0.193/h; reserved compute $546 per year / $1,048 per 3 years + licence $0.092/h | $281.78 | $225.32 | $192.54 | $91.00 |
-| 2 operating-system disks, Premium SSD P10 (128 GiB) | $19.71 per month each | $39.42 | $39.42 | $39.42 | $39.42 |
-| PostgreSQL Flexible Server, General Purpose 2 vCore + zone-redundant standby | as 10.1 | $366.46 | $220.00 | $146.56 | $220.00 |
-| PostgreSQL storage, primary and standby | as 10.1 | $16.77 | $16.77 | $16.77 | $16.77 |
-| Log Analytics 5 GB, Key Vault | as 10.1 | $18.20 | $18.20 | $18.20 | $18.20 |
-| Load balancing | the organisation's existing Application Gateway or load balancer [A] | $0 | $0 | $0 | $0 |
-| **Total** | | **$722.63** | **$519.71** | **$413.49** | **$385.39** |
-
-With Azure Hybrid Benefit on demand: $588.31; 3-year: $279.17. Against the Linux lean design (10.1a) the Windows
-licence adds $134.32 a month for the two VMs, and the operating-system disks $39.42 (Linux VMs need smaller ones,
-not priced in 10.1a).
-
-**One Windows VM with PostgreSQL on it (pilot or small site, no failover):** `Standard_D4s_v5` Windows (4 vCPU,
-16 GB) $0.386/h = $281.78 on demand ($225.32 with a 1-year compute reservation plus the licence; $91.00 with Azure
-Hybrid Benefit), an operating-system disk and a 128 GiB data disk (2 x $19.71) and the same $18.20 of logs and vault:
-**≈ $339.40 a month on demand, ≈ $282.94 with a 1-year reservation**. A VM or zone failure stops the platform until the
-VM is restored from backup (`HIGH_AVAILABILITY.md` section 3.4). Not yet measured with the platform on these sizes:
-run `scripts/load_test.py` and `scripts/measure_scale.py` against the provisioned hosts, as for every size here.
+The pilot has no failover: a host or zone failure stops the platform until it is restored from backup
+(`backup.ps1` dumps nightly; `HIGH_AVAILABILITY.md` section 3.4). **Kubernetes on EKS** is not packaged (section 9):
+the cluster alone is $0.10/h ($73.00 a month) before nodes, for autoscaling and rolling deploys a small SOC does not
+need. None of these sizes has been measured with the platform: run `scripts/load_test.py` and
+`scripts/measure_scale.py` against the provisioned hosts, as for every size in this section.
 
 ### 10.2 Every availability decision, justified
 
 All of the platform's state - records, cases, approvals, the audit chain, stored e-mails and reports - is in
-PostgreSQL, and the application tier holds none. So the design rule is simple: **the database must survive a zone,
-and every other component must have a second copy in another zone.** Microsoft's SLAs translate into allowed downtime
-as follows (730-hour month, 8,760-hour year):
+PostgreSQL, and the hosts hold none (`SOC_BLOB_STORE=database`, the Windows launcher's default). So the design rule is
+simple: **the database must survive a zone, and every other component must have a second copy in another zone.**
+AWS's SLAs translate into allowed downtime as follows (730-hour month, 8,760-hour year):
 
 | Availability | Downtime allowed per month | per year |
 |---|---|---|
-| 99.9 % | 43.8 min | 8.8 h |
+| 99.5 % | 3.7 h | 43.8 h |
 | 99.95 % | 21.9 min | 4.4 h |
 | 99.99 % | 4.4 min | 52.6 min |
 
-An SLA is Microsoft's financially backed commitment (service credits), not a guarantee; the failover drill in
+An SLA is AWS's financially backed commitment (service credits), not a guarantee; the failover drill in
 `HIGH_AVAILABILITY.md` section 7 measures what the platform actually does.
 
 | # | Decision | Extra cost per month [P] | What it protects against | Evidence | What happens without it |
 |---|---|---|---|---|---|
-| **D1** | **PostgreSQL with zone-redundant HA** (synchronous standby in another zone) | **+$191.61** pay-as-you-go (standby compute $183.23 + storage $8.38); +$118.38 reserved | Loss of the database server, its host or its whole availability zone | Microsoft: automatic failover **within 60-120 s with zero data loss**; SLA **about 99.99 %**. Commits wait for the standby to persist them, so a committed case or approval is never lost. The platform rides through the switch: connections are checked before use and replaced, requests answer 503 + Retry-After, readiness takes pods out of the load balancer until the database answers (`HIGH_AVAILABILITY.md` section 2) | Without HA (Microsoft: "not recommended", lower SLA) a failed server is rebuilt on a new machine with its storage re-attached; a zone outage stops the platform until a point-in-time restore completes ("a few minutes up to a few hours"). Since every screen, job and approval needs the database, this is the one component whose loss stops everything |
-| | *Rejected alternative:* same-zone HA | the same price (the standby is billed alike) | node failures only | Microsoft: if the zone fails, **both** primary and standby are down and recovery is a point-in-time restore; SLA about 99.95 % | Weaker protection at the same price, so never the better choice where zones exist |
-| **D2** | **Three nodes, one per availability zone** | **+$73.73** for the third node pay-as-you-go; +$45.50 reserved | Loss of a node or a zone; node upgrades (AKS drains nodes one at a time) | After any single loss, two nodes (4 vCPU) remain, against an assumed load one API pod can carry (10.1). The API spreads one replica per zone (`overlays/azure/zones.yaml`), matching the database's zone pair | With two nodes in two zones, a zone loss leaves **one** node: the platform runs on a single point of failure until the zone returns, and every node upgrade halves capacity |
-| **D3** | **AKS Standard tier** | **+$73.00** | The Kubernetes control plane: financially backed **99.95 %** with availability zones (99.9 % without) | Microsoft positions the Free tier for development, test and non-production work: best-effort, **no financially backed SLA**. Running pods keep serving when the control plane is down; what stops is the self-healing - moving pods off a failed node, autoscaling, rolling deploys | The recovery path that D2 and D4 rely on would have no SLA. $73 is 10 % of the recommended bill |
-| **D4** | **Two or more replicas of every service** (API 3, scheduler 2) | **$0** - they fit on the three nodes (3.5 vCPU requested of 6) | A pod crash, a node or zone loss, a deploy | A failed API pod leaves the load balancer within about 10 s (readiness every 5 s, 2 failures); a dead scheduler's job is taken over within one 120 s lease (`test_high_availability.py`); deploys add a pod before removing one (`maxUnavailable: 0`) and node drains keep at least one (PodDisruptionBudget) | With one replica, a node loss is an outage of several minutes: Kubernetes by default waits 300 s before moving pods off an unreachable node, then restarts them; every deploy is an outage too |
-| **D5** | **A dedicated WAF only if the console is internet-facing** | **$0** if internal; **+$388.94** if internet-facing (55 % of the recommended bill) | Internet-scale scanning and web attacks: OWASP rule sets, a rate limit shared across replicas at the edge | Analysts are the organisation's own staff, signing in with Entra ID. The platform itself already requires authentication on every route and enforces a 30 MB body cap, a per-process rate limit (20 requests/s, burst 120), strict content-security policy and security headers, and it is attacked by 24 automated penetration tests on every test run (`SECURITY.md`, `test_pentest.py`) | **Internet-facing: the WAF is mandatory** - do not expose the console without it. Reachable only from the corporate network, VPN or private link: use the organisation's existing Application Gateway (the overlay's ingress targets one) or an internal load balancer; the WAF would then mostly protect against people who have already signed in to the corporate network, and the rate limit applies per replica (each of the 3 allows a client 20 requests/s). An Application Gateway Standard v2 without WAF ($216.08 for 2 CU [P]) is not recommended: internet-facing needs the WAF, internal does not need the gateway |
-| **D6** | **Geo-redundant backup on** (must be chosen when the server is created - it cannot be added later) | only the backup storage above the provisioned size (local copy x 2 minus provisioned, at $0.095/GB-month): small at these sizes | Loss of the whole region | Microsoft: geo-restore to the paired region with a recovery point of up to 1 hour and a recovery time of "a few minutes up to a few hours"; the cluster is rebuilt from the same manifests | Without it, a region loss means losing the database. A warm standby region (a cross-region replica and a second cluster) would add roughly the recommended configuration again; not recommended for a tool whose source data stays in the security tools and can be synced again |
-| | *Not bought:* AKS Premium tier | more than Standard (not priced here) | adds 24-month Kubernetes long-term support | Microsoft: the same uptime SLA as Standard, plus long-term support - no availability gain | - |
+| **D1** | **RDS PostgreSQL Multi-AZ** (a synchronous standby in another Availability Zone) | **+$141.44** on demand (standby compute $129.94 + storage $11.50); +$94.72 with 1-year reservations | Loss of the database instance, its host or its whole Availability Zone | AWS: the primary is "synchronously replicated across Availability Zones to a standby replica", with automatic failover; the RDS SLA's top tier is **99.95 %** for Multi-AZ against **99.5 %** for a single instance. Commits wait for the standby, so a committed case or approval is not lost. The platform rides through the switch: connections are checked before use and replaced, requests answer 503 + Retry-After, readiness takes a host out of the load balancer until the database answers (`HIGH_AVAILABILITY.md` section 2) | A failed instance or zone means a point-in-time restore to a new instance. Since every screen, job and approval needs the database, this is the one component whose loss stops everything |
+| | *Alternative:* Multi-AZ DB **cluster** (two readable standbys) | more: storage $0.345/GB-month and a third instance (not priced here) | the same, with faster failover | AWS: "Failover times are typically under 35 seconds" | Worth it only if the measured failover of D1 (drill) is too slow |
+| **D2** | **Two hosts, one per Availability Zone** | **+$80.88** for the second host on demand; +$63.95 on the 1-year Savings Plan | Loss of a host or a zone; Windows patching (one host at a time) | AWS EC2 SLA: **99.99 %** for instances in two or more zones, **99.5 %** for a single instance. A dead host's scheduled jobs are taken over within one 120 s lease (`test_high_availability.py`) | One host is a single point of failure: each patch reboot and each host failure is an outage until it returns |
+| **D3** | **Application Load Balancer** across the two hosts | **+$22.27** | Analysts sent to a failed host | Target-group health checks on `/health/ready` take a failed host out of rotation and return it when it answers (interval and thresholds are set on the target group) | DNS points at one host; a failure needs a manual switch |
+| **D4** | **Both services on each host** (API and scheduler in one platform process) | **$0** | A process crash, a host or zone loss, a deploy | The launcher restarts a crashed process after 5 s (`test_windows_deployment.py`); jobs are leased, so two schedulers never run the same job and a dead one's job is taken over (`test_high_availability.py`); a deploy updates one host at a time | With the scheduler on one host only, its loss stops every sync and pipeline until it returns |
+| **D5** | **AWS WAF only if the console is internet-facing** | **$0** if internal; **+$29.71** if internet-facing (web ACL, 5 rules, 32.85 M requests a month at the assumed 12.5 requests/s [A]) | Internet-scale scanning and web attacks: managed rule sets, a rate limit at the edge shared by both hosts | Analysts are the organisation's own staff, signing in with Entra ID. The platform itself already requires authentication on every route and enforces a 30 MB body cap, a per-process rate limit (20 requests/s, burst 120), strict content-security policy and security headers, and it is attacked by 24 automated penetration tests on every test run (`SECURITY.md`, `test_pentest.py`) | **Internet-facing: the WAF is mandatory** - do not expose the console without it. Reachable only from the corporate network, VPN or private link: an internal load balancer is enough, and the rate limit applies per host |
+| **D6** | **Backups copied to a second region** | backup storage there at $0.095/GB-month (a mid-size SOC's 27 GB: $2.57) plus cross-region transfer (not priced here) | Loss of the whole region | AWS: copying a DB snapshot to another Region adds backup storage in the destination Region; restore there and install the two hosts again | A region loss loses the database. Most source data stays in the security tools and can be synced again; cases, decisions and the audit chain cannot |
 
-**What HA does not cover:** a mistaken deletion or bad data is copied to the standby at once (Microsoft says so
-explicitly). That is what point-in-time restore is for (7-35 days, free within the provisioned storage), plus the
-platform's own protections: the audit log is append-only and hash-chained, and cases and decisions are never deleted
-by the platform.
+**What HA does not cover:** a mistaken deletion or bad data is copied to the standby at once (replication is
+synchronous). That is what point-in-time restore from the automated backups is for (free within the provisioned
+storage), plus the platform's own protections: the audit log is append-only and hash-chained, and cases and decisions
+are never deleted by the platform.
 
-**Cluster autoscaler:** switch it on for the node pool (minimum 3, maximum 4). After a zone loss the remaining two
-nodes carry all three API pods and both schedulers tightly; the autoscaler adds a node in a surviving zone, billed only
-while it runs ($0.101/h).
+**Replacing a failed host:** keep an image (AMI) of an installed host, or reinstall with `deploy/windows/install.ps1`
+(the real install is tested by `test_windows_deployment.py`); the surviving host serves meanwhile.
 
 ### 10.3 On premises - what to provision
 
@@ -483,7 +465,7 @@ server loses one VM of each kind, which the design tolerates), so each server ca
 People are half to two-thirds of the total. On an **existing** virtualisation or Kubernetes platform with spare
 capacity the server, backup, power and support lines largely disappear (the VMs come from existing capacity at the
 internal charge-back rate) and the extra operations effort is about 1-2 person-days a month: that is the only case in
-which on premises is cheaper in cash than Azure's reserved price (section 9).
+which on premises is cheaper in cash than AWS's 1-year price (section 9).
 
 ---
 
@@ -527,7 +509,7 @@ $8.00 (Azure OpenAI, global deployment); Claude Haiku 5.5 $0.10 / $0.50, Claude 
 | E. Claude Haiku 5.5 small + Claude Sonnet 5.5 large (premium) | $22.97 | $100.14 | $503.67 |
 
 How to read it:
-- **The default option costs less than one month of a single 2-vCPU node** ($25.72 against $73.73 for a mid SOC); the premium options cost about one large node. The LLM is a small share of the total (section 12).
+- **The default option costs less than one month of one of the two hosts** ($25.72 against $63.95, a `t3.large` Windows host on a 1-year Savings Plan, for a mid SOC); the premium options cost more than one host. The LLM is a small share of the total (section 12).
 - Token counts were measured on the OpenAI tokenizer; Claude counts tokens differently, so options D and E should be
   re-measured with `measure_llm_usage.py` against that model before relying on them (expect the same order of magnitude).
 - **Quality is checked, not assumed:** the AI usage screen shows, per feature, how often answers were usable and how
@@ -550,24 +532,20 @@ How to read it:
 
 ## 12. Total monthly cost
 
-| Scenario | Infrastructure (Azure) | LLM (option A, gpt-4.1-mini) | LLM (option D, Claude Haiku 5.5) | **Total (option A)** |
+| Scenario | Infrastructure (AWS) | LLM (option A, gpt-4.1-mini) | LLM (option D, Claude Haiku 5.5) | **Total (option A)** |
 |---|---|---|---|---|
-| Pilot (no HA), small SOC | $353 | $5 | $1.50 | **≈ $358** |
-| **Recommended HA**, small SOC, 1-year reserved | $470 | $5 | $1.50 | **≈ $475** |
-| **Recommended HA**, mid-size SOC, pay-as-you-go | $701 | $26 | $7.50 | **≈ $727** |
-| **Recommended HA**, mid-size SOC, 1-year reserved | $470 | $26 | $7.50 | **≈ $496** |
-| **Lean HA on Windows hosts (10.1b)**, small SOC, on demand | $723 | $5 | $1.50 | **≈ $728** |
-| **Lean HA on Windows hosts (10.1b)**, small SOC, 1-year reserved | $520 | $5 | $1.50 | **≈ $525** |
-| **Lean HA on Windows hosts (10.1b)**, small SOC, 3-year reserved | $413 | $5 | $1.50 | **≈ $418** |
-| Lean HA on Windows hosts, Azure Hybrid Benefit, 1-year reserved | $385 | $5 | $1.50 | **≈ $390** |
-| One Windows VM with PostgreSQL on it (no HA), on demand | $339 | $5 | $1.50 | **≈ $344** |
-| **Lean HA (10.1a)**, Linux hosts, small SOC, on demand | $554 | $5 | $1.50 | **≈ $559** |
-| **Lean HA (10.1a)**, Linux hosts, small SOC, 1-year reserved | $351 | $5 | $1.50 | **≈ $356** |
-| **Lean HA (10.1a)**, Linux hosts, small SOC, 3-year reserved | $245 | $5 | $1.50 | **≈ $250** |
-| Pilot, single VM + burstable database (10.1a) | $169 | $5 | $1.50 | **≈ $174** |
-| Large SOC HA, pay-as-you-go | $1,386 | $148 | $43 | **≈ $1,534** |
-| Large SOC HA, 1-year reserved | $924 | $148 | $43 | **≈ $1,072** |
-| Any of the above, console internet-facing | + $389 (large: + $410) dedicated WAF | - | - | - |
+| Pilot, one Windows host with PostgreSQL on it (no HA), on demand | $195 | $5 | $1.50 | **≈ $200** |
+| **Recommended**, small SOC, on demand | $482 | $5 | $1.50 | **≈ $487** |
+| **Recommended**, small SOC, 1-year commitments | $354 | $5 | $1.50 | **≈ $359** |
+| **Recommended**, small SOC, 3-year commitments | $265 | $5 | $1.50 | **≈ $270** |
+| **Recommended**, mid-size SOC, on demand | $482 | $26 | $7.50 | **≈ $507** |
+| **Recommended**, mid-size SOC, 1-year commitments | $354 | $26 | $7.50 | **≈ $380** |
+| The organisation's calculator export + the lines it leaves out | $586 | $5 | $1.50 | **≈ $591** |
+| Linux hosts, small SOC, on demand | $437 | $5 | $1.50 | **≈ $442** |
+| Linux hosts, small SOC, 1-year commitments | $309 | $5 | $1.50 | **≈ $315** |
+| Large SOC, on demand | $1,176 | $148 | $43 | **≈ $1,324** |
+| Large SOC, 1-year commitments | $914 | $148 | $43 | **≈ $1,063** |
+| Any of the above, console internet-facing | + ≈ $30 AWS WAF (large: + ≈ $49) | - | - | - |
 | On premises | internal capacity and people time (section 10.3) | same LLM figures | same | - |
 
 The security tools' own licences are unchanged; the platform adds no per-user or per-device fee in this estimate.
@@ -591,13 +569,15 @@ volume grows (section 6). A large SOC's assumed 50,000 records a day is 0.6 reco
 the Integrations screen in the first week.
 
 **What does it cost if usage doubles?**
-Infrastructure: nothing until the API autoscales past what three nodes hold (+$73.73/month per extra 2-vCPU node,
-$45.50 reserved [P]); doubling the database from 2 to 4 vCore with its standby adds $366.46 ($220 reserved) [P]. LLM:
+Infrastructure: nothing until the two hosts run out (+$80.88/month per extra `t3.large` Windows host on demand,
+$63.95 on a 1-year Savings Plan [P]); doubling the database to `db.m6i.xlarge` Multi-AZ adds $259.88 ($166.44
+reserved 1-year) [P]. LLM:
 linear in items processed, capped by the budget (section 11). Storage: +5.7 KB per extra record [M].
 
-**What if Azure has an outage?**
-A node or a zone: nothing lost, traffic moves to the other replicas, the database fails over automatically. A
-region: restore to the paired region from geo-redundant backups (`HIGH_AVAILABILITY.md` section 6, with the drill).
+**What if AWS has an outage?**
+A host or a zone: nothing committed is lost, the load balancer sends analysts to the other host, the database
+fails over automatically. A region: restore in a second region from the copied backups (decision D6) and install the
+two hosts there.
 
 **Does anything we own leave our environment?**
 CVE identifiers to NVD; pseudonymised evidence to the approved LLM endpoint. Nothing else.
@@ -610,13 +590,14 @@ Section 5 retention table; every period is a setting. Open cases are on legal ho
 
 **Why not cheaper hosting, for example one VM?**
 The single-host Compose deployment costs a fraction (one VM) and is right for a demo - but it is a single point of
-failure. The pilot configuration ($353) drops the database standby, the third node and the AKS SLA: it saves $348 a
-month and accepts that a database failure or a zone outage stops the platform until it is restored. Section 10.2 lists
+failure. The pilot configuration ($195, one Windows host with PostgreSQL on it) drops the second host, the load
+balancer and the managed standby: it saves $287 a month on demand and accepts that a host failure or a zone outage
+stops the platform until it is restored. Section 10.2 lists
 each availability decision with its price and what is lost without it.
 
 **Why not bigger, to be safe?**
 Capacity is not availability. The recommended size carries the assumed mid-size load with a measured margin
-(section 10.1, sizing basis); a larger database or node size is a setting change when the measurements call for it.
+(section 10.1, sizing basis); a larger database or host size is an instance-class change when the measurements call for it.
 The first estimate of this document priced the large configuration as the default.
 
 **How do we know the dashboards will be right on live data?**
@@ -635,8 +616,9 @@ removed) and replays them through the test suite, then read-only and shadow mode
 | Records stored per day (2,000 / 10,000 / 50,000) | storage, egress | Integrations screen after the first week (records per stream) |
 | Reported e-mails per day and average size | storage, LLM | Phishing screen; mail gateway statistics |
 | Daily volumes of incidents, questions, reports | LLM cost | AI usage screen (calls per feature, 30 days) |
-| Log Analytics ingestion (5 / 15 GB) | cloud cost | the workspace's usage blade after a week |
-| Concurrent analysts and calls per page (25 analysts, ≈12.5 requests/s) | node and pod sizing | `scripts/load_test.py` against the provisioned environment before go-live |
+| CloudWatch Logs ingestion (5 / 15 GB) and load-balancer capacity units (1 / 2 LCU) | cloud cost | CloudWatch's `IncomingBytes` and the load balancer's `ConsumedLCUs` metrics after a week |
+| The hosts stay within their T3 CPU baseline | cloud cost (surplus credits) | the `CPUSurplusCreditsCharged` metric in the first month |
+| Concurrent analysts and calls per page (25 analysts, ≈12.5 requests/s) | host sizing, WAF requests | `scripts/load_test.py` against the provisioned environment before go-live |
 | The 2-vCore database carries the mid-size load | database size | `scripts/measure_scale.py --db <server>` and the load test before go-live |
 | Whether the console is reachable from the internet | the WAF line (D5) | the organisation's access design |
 | Operations effort (1 vs 3-4 person-days/month) | hosting decision | the organisation's platform team |
@@ -646,22 +628,28 @@ removed) and replays them through the test suite, then read-only and shadow mode
 
 ## 15. Sources
 
-- Azure Retail Prices API, `https://prices.azure.com/api/retail/prices`, queried 2026-10-18, region `centralindia`
-  (Azure OpenAI from `eastus2`, global deployment meters): Virtual Machines `Standard_D2s_v5` and `Standard_D4s_v5`
-  with 1- and 3-year reservations; Azure Database for PostgreSQL Flexible Server General Purpose Ddsv5 compute and
-  reservations; Flexible Server storage and backup storage; Application Gateway WAF v2 and Standard v2; Azure
-  Kubernetes Service; Log Analytics; Key Vault; Container Registry; Foundry Models (Azure OpenAI) gpt-4.1,
-  gpt-4.1-mini, gpt-4.1-nano. Queried again 2026-11-24 for section 10.1b: Virtual Machines `Standard_D2s_v5` and
-  `Standard_D4s_v5` Windows (product "Virtual Machines Dsv5 Series Windows", consumption) beside the Linux meters
-  (unchanged since 2026-10-18), and Managed Disks Premium SSD P10 LRS.
-- Microsoft Learn, read 2026-10-18: AKS pricing tiers and uptime SLA,
-  `https://learn.microsoft.com/en-us/azure/aks/free-standard-pricing-tiers`; PostgreSQL Flexible Server high
-  availability (zone-redundant vs same-zone, failover time, SLA, user errors replicating to the standby),
-  `https://learn.microsoft.com/en-us/azure/postgresql/high-availability/concepts-high-availability`; backup and
-  restore (retention 7-35 days, free backup storage up to the provisioned size, geo-redundant backup set only at
-  creation, geo-restore recovery point),
-  `https://learn.microsoft.com/en-us/azure/postgresql/backup-restore/concepts-backup-restore`. Kubernetes' default
-  300 s toleration for unreachable nodes: the `DefaultTolerationSeconds` admission plugin.
+- The organisation's AWS Pricing Calculator estimate, exported 2026-11-29 (US East, N. Virginia): Amazon EC2 2 x
+  `t3.large` Windows, 1-year No Upfront, $127.90; Amazon RDS for PostgreSQL `db.m1.large` Multi-AZ, 100 GB gp3,
+  $420.85; total $548.75 a month, $6,585.00 for 12 months.
+- AWS Price List bulk API, `https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<service>/current/us-east-1/index.json`,
+  read 2026-11-30: AmazonEC2 (published 2026-11-24: `t3.medium` / `t3.large` / `t3.xlarge`, `m6i.large` /
+  `m6i.xlarge`, `m7i.large` / `m7i.xlarge`, Windows and Linux, on demand and reserved; EBS gp3), AmazonRDS
+  (published 2026-11-27: PostgreSQL `db.m1.large`, `db.m5.large`, `db.m6i.large` / `xlarge`, `db.m7g.large` /
+  `xlarge`, `db.m6g.large`, `db.t4g.medium` / `large`, Single-AZ and Multi-AZ, on demand and reserved; gp3 storage;
+  backup storage), AWSELB, AmazonCloudWatch, AWSSecretsManager, AmazonECR, AmazonEKS, awswaf; and the Compute
+  Savings Plans rates, `https://pricing.us-east-1.amazonaws.com/savingsPlan/v1.0/aws/AWSComputeSavingsPlan/current/region_index.json`
+  (us-east-1, published 2026-11-24). Monthly figures: hourly price x 730 hours, rounded to the cent per line.
+- AWS documentation, read 2026-11-30: RDS Multi-AZ DB instances (synchronous replication to the standby),
+  `https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html`; Multi-AZ DB cluster
+  failover ("typically under 35 seconds"), `https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html`;
+  RDS SLA (Multi-AZ 99.95 %, single instance 99.5 %), `https://aws.amazon.com/rds/sla/`; EC2 SLA (99.99 % across two
+  or more Availability Zones, 99.5 % per instance), `https://aws.amazon.com/compute/sla/`; automated backups (free
+  backup storage equal to the provisioned storage per region; snapshot copies to another Region),
+  `https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html`; T3 unlimited mode
+  (the default; surplus at $0.096 per vCPU-hour on Windows),
+  `https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances-unlimited-mode-concepts.html`.
+- Azure Retail Prices API, `https://prices.azure.com/api/retail/prices`, queried 2026-10-18: Foundry Models (Azure
+  OpenAI) gpt-4.1, gpt-4.1-mini, gpt-4.1-nano, global deployment meters in `eastus2` (section 11's LLM prices).
 - Anthropic API pricing, `https://platform.claude.com/docs/en/about-claude/pricing`, read 2026-10-18: Claude Haiku 5.5,
   Claude Sonnet 5.5; Batch API 50 % discount.
 - Measurements in this repository: `scripts/measure_scale.py` (40x estate on PostgreSQL 16, 2026-10-18),

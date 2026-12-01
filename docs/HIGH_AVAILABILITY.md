@@ -114,9 +114,9 @@ Two virtual machines, each running the API and scheduler containers (`deploy/doc
 `postgres` service, pointed at the shared database), behind a load-balancer pair, with a managed or clustered
 PostgreSQL and `SOC_BLOB_STORE=database` (the compose default). Same guarantees as section 2; capacity is
 added by adding VMs. Kubernetes adds self-healing, rolling deploys and autoscaling on top.
-On Azure, with two `Standard_D2s_v5` VMs in two zones and a zone-redundant PostgreSQL Flexible Server, this costs
-about $554 a month on demand and $351 with 1-year reservations on Linux VMs - the recommended size for a small SOC (on the agreed Windows Server VMs, section 3.4: $723 / $520)
-(`INFRASTRUCTURE_AND_COSTS.md` section 10.1a).
+On AWS, with two `t3.large` Linux hosts in two Availability Zones behind a load balancer and RDS PostgreSQL Multi-AZ,
+this costs about $437 a month on demand and $309 with 1-year commitments - the recommended size for a small SOC (on
+the agreed Windows Server hosts, section 3.4: $482 / $354) (`INFRASTRUCTURE_AND_COSTS.md` section 10.1a).
 
 A single host running the whole compose file (`deploy/docker-compose.yml` as shipped) is right for a demo or a pilot:
 it is a single point of failure by design.
@@ -138,9 +138,8 @@ are the same; only the process supervisor differs.
 | A VM or zone is lost | as 3.3: the load balancer stops sending to it (its `/health/ready` fails), the other VM carries the load | section 2 |
 | A stop for maintenance | `cyberdome.ps1 stop` ends the whole process tree (uvicorn's workers outlive their parent otherwise) and the launcher exits without restarting | `test_windows_deployment.py` (stop request) |
 
-On Azure two `Standard_D2s_v5` Windows VMs with the zone-redundant database cost about $723 a month on demand, $520
-with 1-year reservations, or $385 when the organisation's Windows Server licences cover the VMs
-(`INFRASTRUCTURE_AND_COSTS.md` section 10.1b). **One Windows VM with PostgreSQL on it** (`setup_postgres.ps1`) is a
+On AWS two `t3.large` Windows hosts in two Availability Zones with RDS PostgreSQL Multi-AZ cost about $482 a month on
+demand, $354 with 1-year commitments or $265 on 3-year terms (`INFRASTRUCTURE_AND_COSTS.md` section 10.1). **One Windows VM with PostgreSQL on it** (`setup_postgres.ps1`) is a
 pilot or small-site shape with no failover: a VM loss stops the platform until it is restored from backup
 (`backup.ps1` dumps nightly; keep `secrets\data_key` with the dumps).
 

@@ -112,7 +112,7 @@ Windows Server has) and is run from an elevated PowerShell in the release folder
 | Item | Requirement |
 |---|---|
 | Operating system | Windows Server 2022 or 2025 (64-bit), with Windows PowerShell 5.1 (built in). The platform and these scripts are developed and tested on Windows 11 with the same PowerShell, Task Scheduler and NTFS permission model; CI's Windows job runs the full suite and a real install on GitHub's Windows Server runner. The first install on the organisation's server image is the final check (`cyberdome.ps1 status` and the go-live checklist, section 8) |
-| Size | One host with PostgreSQL on it: 4 vCPU, 16 GB RAM, 100 GB SSD for data (an estimate: `measure_scale.py` and `load_test.py` re-size it in week one). Two hosts for high availability, with a managed or separate PostgreSQL: 2 vCPU, 8 GB each (`INFRASTRUCTURE_AND_COSTS.md` section 10.1b) |
+| Size | One host with PostgreSQL on it: 4 vCPU, 16 GB RAM, 100 GB SSD for data (an estimate: `measure_scale.py` and `load_test.py` re-size it in week one). Two hosts for high availability, with a managed or separate PostgreSQL: 2 vCPU, 8 GB each (`INFRASTRUCTURE_AND_COSTS.md` section 10.1: on AWS, 2 x `t3.large` Windows and RDS PostgreSQL Multi-AZ) |
 | Python | **3.13, 64-bit, installed for all users** (python.org installer: *Install for all users*; the service account must be able to run it). 3.11 and 3.12 also work; 3.13 is what the Windows lock is built with and CI tests on Windows. Note: python.org publishes Windows installers only while a version receives bug fixes - the last ones are 3.11.9 and **3.13.17** (3.13 has been security-fix-only, source releases, since 25 October 2026). Plan the move to Python 3.14 (still receiving Windows installers) as the next platform upgrade |
 | PostgreSQL | 16 or later: Azure Database for PostgreSQL Flexible Server (recommended for HA) or the EDB Windows installer on the same host (`setup_postgres.ps1`). The `pg_trgm` extension (in the standard Windows build) backs search |
 | Reverse proxy | IIS with the URL Rewrite and Application Request Routing modules, and a certificate from the organisation's PKI in `LocalMachine\My` |
@@ -915,7 +915,7 @@ added to the list as the client deploys them, `name=id` where the gateway's id d
 | `SOC_LLM_DEPLOYMENT` | case and incident summaries, attack story, deep analysis, reports | the strongest reasoning model the client allows (a Claude Opus/Sonnet-class, GPT-4.1-class or Gemini Pro-class model) |
 | `SOC_LLM_DEPLOYMENT_SMALL` | routine narrative, notifications, short commentary, planners | a fast, cheap model (Claude Haiku-class, GPT mini-class, Gemini Flash-class) |
 
-After go-live, *AI usage -> Models -> Check which models answer* confirms which listed models the endpoint serves.
+After go-live, *AI usage -> Models in use -> Check these models answer* confirms the endpoint serves every model a feature uses.
 
 Requirements for a model to be suitable: reliable JSON output, instruction following for citations
 (`[E1]`-style evidence ids), and a context window larger than the biggest prompt measured in

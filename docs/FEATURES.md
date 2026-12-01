@@ -231,8 +231,9 @@ and a unified cross-tool timeline.
 * **AI usage & limits** (*Govern -> AI usage*): administrators set the monthly and daily token budgets, per-person
   hourly / daily limits (overrides per role and per person; 0 = no model text), and per feature the **model by name**
   (gpt-4.1-nano, gpt-4.1-mini or gpt-4.1 by default; `SOC_LLM_MODELS` adds more as they are deployed), the longest
-  answer and on/off - versioned and audited, in force for the next call. *Check which models answer* sends each listed
-  model a tiny request and shows which ones the endpoint serves. The screen shows use and cost per feature and per
+  answer and on/off - versioned and audited, in force for the next call. Each model box filters the provider's list as you
+  type. *Models in use* holds the price of each model a feature uses, and *Check these models answer* sends each a tiny
+  request and shows which ones the endpoint serves. The screen shows use and cost per feature and per
   person, each model's price, how often answers were usable and how many statements the evidence check removed, and
   advises a smaller or larger model per feature from those figures. Over a limit the platform answers without the
   model and says why.
@@ -383,7 +384,9 @@ others listed as related cases), a finding about a listed case's people, hosts o
 several findings about one case (a supplier's payment diversion and impersonation) are one item. Each item shows its
 severity, title, up to four reasons with who they were seen on, how long ago it was detected, its owner (*no owner*) and
 whether it is past its response target (critical 4 h, high 1 day). Analysts have **Open** and **Take it** (taking the
-case opens it; it then leaves the strip); the CISO's view is read-only. Three items are shown, the rest behind *N more*;
+case opens it; it then leaves the strip); the CISO's view is read-only. The strip opens collapsed: one line with the count and the oldest
+wait, and one sentence on the most urgent item (title, severity, its first two reasons, when it was detected, whether it
+is past its target); *Show details* expands the items. Three items are shown, the rest behind *N more*;
 with nothing waiting a single line says so. An item leaves only by being taken, decided or acknowledged - it cannot be
 hidden or snoozed. The response carries `pickup`: over 30 days, how many serious cases were taken and the median
 minutes from detection to the first owner (from the audit trail), so the strip's effect is measured. Prometheus:
