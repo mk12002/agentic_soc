@@ -176,6 +176,8 @@ Dome Score and the reports - because a CISO needs the picture, not every queue; 
   (critical 4 h, high 1 day), SLAs and CISA KEV dates, and expiries - in the viewer's own time zone.
 - The sections below: incidents, vulnerabilities by team, phishing, coverage, operations, governance, third parties.
 - *Write a brief from these figures*: the model only narrates the figures and cites each one.
+- **Ask CyberDome** (the *Ask CyberDome* button at the bottom right, on every page): press *What is happening right now?* - the
+  assistant looks the answer up in the records and cites each statement.
 **If asked "where is the trend?":** "Records rebuild what they can for any period (cases and findings opened and
 closed). The posture history comes from daily snapshots, and the screen says when that history starts instead of
 drawing a line we don't have."

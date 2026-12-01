@@ -362,6 +362,19 @@ legitimate vendor, internal and marketing mail).
 
 ## 5. Intelligence layer
 
+### 4.999 Greeting and Ask CyberDome
+
+The Overview and the executive view open with a greeting by the time of day on the person's own device (*Good
+morning* from 05:00, *Good afternoon* from 12:00, *Good evening* from 17:00) and the date.
+
+**Ask CyberDome** is a chat panel available on every page: the *Ask CyberDome* button at the bottom right opens it on the right
+(Esc or the close button closes it). It offers three suggested questions (the CISO's are about posture, risk and SLAs),
+shows the conversation as messages and keeps it while the person moves between pages, until *Clear* or sign-out. It is
+the analyst assistant (`POST /api/v1/intelligence/ask`, the same as on *Intelligence*): read-only look-ups over the
+records, an answer that cites its evidence, and the look-ups it used; each question is answered on its own. Without a
+model the look-ups are chosen by rules and the answer is written from them. Like the assistant, it is offered to people
+who can read every domain; each question is audited (`intelligence.ask`).
+
 ### 5.000 Needs immediate attention (top of the Overview and the executive view)
 
 A red strip above everything else on the **Overview** and the **executive view**, visible without scrolling: the recent,

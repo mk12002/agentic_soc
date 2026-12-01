@@ -44,6 +44,82 @@ function urgentStrip(u, {take} = {}) {
     <div class="small urgent-gist">${gist}</div>
     <details class="urgent-more"><summary class="small">Show details (${nf(u.items.length)})</summary>${u.items.map(row).join('')}</details></section>`;
 }
+// A greeting in the viewer's own time of day (Overview and the executive view).
+function greeting(d = new Date()) {
+  const h = d.getHours();
+  return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : 'Good evening';
+}
+function firstName() {
+  const me = window.ME || {};
+  let n = String(me.name || me.id || '').trim();
+  if (n.includes('@')) n = n.split('@')[0];
+  n = n.split(/[\s._-]+/)[0] || '';
+  return n ? n.charAt(0).toUpperCase() + n.slice(1) : '';
+}
+function helloBlock() {
+  const name = firstName();
+  const today = new Date().toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long'});
+  return `<div class="hello-line mb"><span class="hello-g">${esc(greeting())}${name ? ', ' + esc(name) : ''}</span><span class="small muted">${esc(today)}</span></div>`;
+}
+
+// "Ask CyberDome": a chat panel that opens on the right from the button at the bottom right of every page. It is the
+// analyst assistant (read-only look-ups over the records; the model only words the answer and cites the evidence),
+// so it is offered to people who can read every domain. The conversation stays while you move between pages.
+const ASK = {msgs: [], busy: false};
+const ASK_IDEAS = {
+  ciso: ['What is happening right now?', 'Who is most at risk right now?', 'Which vulnerabilities are past their SLA?'],
+  other: ['Who is most at risk right now?', 'What is happening right now?', 'What is waiting for approval?'],
+};
+function askDock() {
+  ASK.msgs = []; ASK.busy = false;            // a new sign-in starts a new conversation
+  if (!inDomain('*')) return '';
+  return `<button class="ask-fab" id="ask-fab" data-fn="askToggle" data-args="[]" aria-label="Ask CyberDome" aria-controls="ask-panel" aria-expanded="false" title="Ask CyberDome a question about your estate">${icon('chat')}<span class="ask-fab-l">Ask CyberDome</span><span class="ask-fab-s">Ask</span></button>
+    <aside class="ask-panel" id="ask-panel" role="dialog" aria-label="Ask CyberDome" hidden>
+      <div class="ask-head"><div><div class="ask-title">Ask CyberDome</div><div class="t-sub">Answers looked up in your records, with the evidence</div></div>
+        <div class="inline" style="gap:4px"><button class="btn ghost sm" data-fn="askClear" data-args="[]" title="Start a new conversation">Clear</button>
+        <button class="icon-btn" data-fn="askToggle" data-args="[]" aria-label="Close Ask CyberDome" title="Close">✕</button></div></div>
+      <div class="ask-log" id="ask-log" aria-live="polite"></div>
+      <div class="ask-foot"><div class="ask-input"><input class="input" id="cdq" maxlength="1000" data-enter="askCyberDome" placeholder="Ask about your estate…" aria-label="Your question">
+        <button class="btn primary" data-fn="askCyberDome" data-args="[]">Ask</button></div>
+        <div class="t-sub">Each question is answered on its own, from the records; no figure is made up.</div></div>
+    </aside>`;
+}
+function askPaint() {
+  const log = $('#ask-log'); if (!log) return;
+  if (!ASK.msgs.length) {
+    const ideas = ((window.ME || {}).roles || []).includes('ciso') ? ASK_IDEAS.ciso : ASK_IDEAS.other;
+    log.innerHTML = `<div class="ask-empty"><div class="hello-g">${esc(greeting())}${firstName() ? ', ' + esc(firstName()) : ''}</div>
+      <div class="small muted">Ask in your own words about people, hosts, cases, vulnerabilities or approvals. Try:</div>
+      <div class="ask-ideas">${ideas.map(q => `<button class="ask-idea" data-fn="askIdea" data-args="${arg(q)}">${esc(q)}</button>`).join('')}</div></div>`;
+    return;
+  }
+  log.innerHTML = ASK.msgs.map(m => `<div class="ask-msg me"><div class="ask-bubble">${esc(m.q)}</div></div>
+    <div class="ask-msg bot"><div class="ask-bubble">${m.r ? askAnswerHtml(m.r) : m.error ? `<div class="small">${esc(m.error)}</div>`
+      : '<div class="inline muted"><span class="spin"></span> Gathering evidence…</div>'}</div></div>`).join('');
+  log.scrollTop = log.scrollHeight;
+}
+function askToggle(open) {
+  const panel = $('#ask-panel'), fab = $('#ask-fab'); if (!panel) return;
+  const show = typeof open === 'boolean' ? open : panel.hidden;
+  panel.hidden = !show;
+  if (fab) { fab.setAttribute('aria-expanded', String(show)); fab.hidden = show; }
+  if (show) { askPaint(); const q = $('#cdq'); if (q) q.focus(); } else if (fab) fab.focus();
+}
+async function askCyberDome() {
+  const box = $('#cdq'); const q = box ? box.value.trim() : '';
+  if (!q || ASK.busy) return;
+  box.value = '';
+  const m = {q, r: null, error: null};
+  ASK.msgs.push(m); ASK.busy = true; askPaint();
+  try { m.r = await post('/api/v1/intelligence/ask', {question: q}); }
+  catch (e) { m.error = 'The question could not be answered just now - try again in a moment.'; }
+  finally { ASK.busy = false; askPaint(); }
+}
+function askIdea(q) { const box = $('#cdq'); if (box) { box.value = q; askCyberDome(); } }
+function askClear() { if (ASK.busy) return; ASK.msgs = []; askPaint(); const q = $('#cdq'); if (q) q.focus(); }
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') { const p = $('#ask-panel'); if (p && !p.hidden) askToggle(false); }
+});
 async function takeUrgent(id) {   // take the case from the strip, then open it (it leaves the strip once owned)
   await post(`/api/v1/cases/${id}/assign`, {assignee: ME.id}); toast('Case taken - it is yours now'); location.hash = `#/cases/${id}`;
 }
@@ -58,7 +134,7 @@ async function Overview() {
   const perf = o.performance.investigation_enrichment_ms;
   setMainG(__g, page('Overview', `Last ${o.window_days} days across phishing, incidents and vulnerabilities. Every figure is computed from stored records.`,
     btn('Refresh', 'refreshPage', [], 'ghost', 'refresh'),
-    `${urgentStrip(urg, {take: can('investigate')})}<div class="grid g-kpi">
+    `${helloBlock()}${urgentStrip(urg, {take: can('investigate')})}<div class="grid g-kpi">
       ${dome ? kpi('Dome Score', dome.score == null ? '–' : dome.score, `${domeScale(dome.score, dome.bands)}<div>Posture out of 100 · <a href="#/dome-score">Pillars and weights</a></div>`, dome.band === 'weak') : ''}
       ${kpi('Open cases', nf(c.open), Object.entries(c.open_by_domain).map(([k, v]) => `${esc(cap(k))} ${v}`).join(' · ') || 'none')}
       ${kpi('Awaiting approval', nf(a.pending_approval), `<a href="#/approvals">Review queue</a>`, a.pending_approval > 0)}
@@ -159,10 +235,14 @@ async function askIntel() {
   const q = $('#iq').value.trim(); if (!q) return;
   $('#ia').innerHTML = `<div class="inline muted mt"><span class="spin"></span> Gathering evidence…</div>`;
   const r = await post('/api/v1/intelligence/ask', {question: q});
-  $('#ia').innerHTML = `<div class="divider"></div><div class="prose">${esc(r.answer)}</div>
+  $('#ia').innerHTML = askAnswerHtml(r);
+}
+// The assistant's answer: the text, the cited evidence behind it and how it was looked up (Intelligence, Ask CyberDome)
+function askAnswerHtml(r) {
+  return `<div class="divider"></div><div class="prose">${esc(r.answer)}</div>
     ${(r.claims || []).length ? (() => { const row = c => `<div class="${c.kind === 'fact' ? 'fact' : 'inf'}">${esc(c.text)} ${(c.evidence_ids || []).map(x => `<abbr class="cite">${esc(x)}</abbr>`).join(' ')}</div>`;
       return `<div class="mt small"><div class="strong" style="margin-bottom:4px">Evidence behind the answer</div>${r.claims.slice(0, 6).map(row).join('')}${r.claims.length > 6 ? `<details><summary>${r.claims.length - 6} more</summary>${r.claims.slice(6).map(row).join('')}</details>` : ''}</div>`; })() : ''}
-    <div class="small muted mt">How this was answered: ${r.planner === 'llm' ? 'AI-planned look-ups' : 'rule-based look-ups'} · ${r.tool_calls.map(t => `<span class="tag">${esc(t.tool)}</span>`).join('')}</div>${llmNotice(r)}`;
+    <div class="small muted mt">How this was answered: ${r.planner === 'llm' ? 'AI-planned look-ups' : 'rule-based look-ups'} · ${(r.tool_calls || []).map(t => `<span class="tag">${esc(t.tool)}</span>`).join('')}</div>${llmNotice(r)}`;
 }
 async function refreshIntel() { await post('/api/v1/intelligence/refresh'); toast('Correlation refreshed'); Intelligence(); }
 async function insightAct(id, verb) { await post(`/api/v1/intelligence/insights/${id}/${verb}`); toast(`Insight ${verb}d`); Intelligence(); }
@@ -2090,7 +2170,7 @@ async function Executive() {
   const brief = `<div id="exec-brief">${btn('Write a brief from these figures', 'execBrief', [], 'sm')}</div>`;
   setMainG(__g, page('Executive view', `Everything security across the organisation, computed from the records - no figure here is written by AI. Last ${v.period_days} days against the ${v.period_days} before; computed ${esc(dt(v.generated_at))} UTC.`,
     `${period}${btn('Board pack', 'goTo', ['#/reports'], 'sm')}`,
-    `${urgentStrip(urg, {take: false})}<div class="grid g-4 exec-kpis">${v.headline.map(h => execTile(h, v.posture)).join('')}</div>
+    `${helloBlock()}${urgentStrip(urg, {take: false})}<div class="grid g-4 exec-kpis">${v.headline.map(h => execTile(h, v.posture)).join('')}</div>
     <div class="grid g-2e mt">${execAgenda(v.agenda)}${posture}</div>
     <div class="mt">${card('Brief', brief, {sub: 'the model only narrates the figures above and cites each one; without it the platform writes the brief'})}</div>
     <details class="exec-more mt"><summary>More detail - incidents, vulnerabilities, phishing, coverage, operations, governance, third parties${v.ai ? ', AI use' : ''}</summary>
@@ -2112,6 +2192,6 @@ async function execBrief() {
 window.VIEWS = {executive: Executive, trace: Trace, search: Search, story: Story, overview: Overview, 'dome-score': DomeScore, intelligence: Intelligence, cases: Cases, entity: Entity, approvals: Approvals, phishing: Phishing,
   suppliers: Suppliers, vulnerabilities: Vulnerabilities, cloud: Cloud, coverage: Coverage, 'shadow-it': ShadowIt, integrations: Integrations, 'ai-usage': AiUsage,
   policy: Policy, reports: Reports, access: Access, audit: Audit, watchlists: Watchlists, tuning: Tuning};
-Object.assign(ALLOWED, {takeUrgent, execPeriod, execBucket, execBrief, domeWeight, resetDomeWeights, domeMode, domeRebase, domeDraft, domeSuggest, domeReview, domeAsk, domeFix, domeDecide, saveValueInput, casePage, approvalPage, actDetail, showMore, notifyTest, assignCase, addNote, ownerFilter, reportPlan, buildPlanned, savePlanned, buildTemplate, runDeep, approveBundle, approvalFilter, intelAll, askIntel, refreshIntel, insightAct, intelFilter, caseFilter, runInc, runPh, act, decide, upload, vmRefresh, ticketSync,
+Object.assign(ALLOWED, {takeUrgent, askCyberDome, askIdea, askToggle, askClear, execPeriod, execBucket, execBrief, domeWeight, resetDomeWeights, domeMode, domeRebase, domeDraft, domeSuggest, domeReview, domeAsk, domeFix, domeDecide, saveValueInput, casePage, approvalPage, actDetail, showMore, notifyTest, assignCase, addNote, ownerFilter, reportPlan, buildPlanned, savePlanned, buildTemplate, runDeep, approveBundle, approvalFilter, intelAll, askIntel, refreshIntel, insightAct, intelFilter, caseFilter, runInc, runPh, act, decide, upload, vmRefresh, ticketSync,
   campaign, vmAsk, misRoute, misVerb, ownUpload, ownClear, testConn, runJob, preflight, configure, pauseConn, proposeConfig, approveConfig,
   rejectConfig, closePanel, showHistory, showImport, importConfig, restoreConfig, showLists, proposeLists, saveLlmPolicy, checkModels, loadCalls, aiProvider, saveIntegration, testIntegration, refreshCatalogue, addModel, approveLine, rollbackLine, unblockModel, kill, approvePolicy, report, compliancePack, grant, approveGrant, revokeGrant, revokeKey, newKey, auditExport, wlUpload, wlRemove, tuneDraft, tuneBlank, tuneSuggest, tunePreview, tunePropose, tuneDecide, tuneAutoclose, tuneActSuggest, styleUpload, styleSave, styleRemove, styleReset});

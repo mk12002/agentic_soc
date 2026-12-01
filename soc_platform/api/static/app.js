@@ -64,6 +64,7 @@ async function dl(path) {
 // ---------------------------------------------------------------- icons (hand-drawn 24px line set)
 const I = {
   overview: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM13 3v6h8V3zM3 21h8v-6H3z"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/>',
   intel: '<path d="M12 3a6 6 0 0 0-6 6c0 2.2 1.2 3.6 2.4 4.8.8.8 1.1 1.6 1.1 2.7V18h5v-1.5c0-1.1.3-1.9 1.1-2.7C16.8 12.6 18 11.2 18 9a6 6 0 0 0-6-6zM10 21h4"/>',
   cases: '<path d="M4 7h16v12H4zM9 7V5h6v2M4 12h16"/>',
   approvals: '<path d="M9 12l2 2 4-4M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/>',
@@ -260,7 +261,7 @@ function shell() {
           </div></div>
       </header>
       <main class="content" id="main"></main>
-    </div></div>`;
+    </div>${typeof askDock === 'function' ? askDock() : ''}</div>`;
   paintThemeButton();
   paintNavToggle();
   refreshStatus();
