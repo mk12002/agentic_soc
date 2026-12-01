@@ -87,7 +87,7 @@ The platform includes a **value scorecard** that measures each benefit against a
 | Vulnerability | Consolidation of 4 scanners, KEV / EPSS / CVSS / exposure / criticality priority, owners, campaigns, validated fixes, exceptions | Implemented |
 | Vulnerability | Cloud misconfigurations (Wiz) through the same lifecycle; ownership mapping upload | Implemented |
 | Intelligence | Explainable risk per person and host; 13 correlation rules; attack story; ATT&CK coverage and blind spots; shadow IT; drift monitoring | Implemented |
-| Intelligence | Dome Score (eight pillars, weights set by a lead, versioned, audited) | Implemented |
+| Intelligence | Dome Score (eight pillars; weights fixed once as a baseline - manual, or suggested by a published formula and reviewed by the AI in cited words; one lead fixes, a second lead approves a re-baseline; past scores archived as reported) | Implemented |
 | Intelligence | Executive (CISO) view: figures against the previous period, agenda by due date in the viewer's time zone, daily snapshots | Implemented |
 | Intelligence | Analyst assistant: questions answered from 13 read-only tools, cited | Implemented |
 | Reporting | 7 standard reports, reports described in words, Word / PowerPoint in the &lt;client&gt;'s template, compliance evidence pack | Implemented |

@@ -61,7 +61,7 @@ estimated. The supporting detail is in the repository:
 | Test rounds and results | `docs/TEST_REPORT.md`, `docs/FEATURE_VERIFICATION.md` |
 | Requirement-by-requirement coverage | `docs/REQUIREMENTS_TRACEABILITY.md` |
 
-Latest verification at the time of writing (`docs/TEST_REPORT.md`): 1082 platform tests passing on SQLite and 1079 on
+Latest verification at the time of writing (`docs/TEST_REPORT.md`): 1123 platform tests passing on SQLite and 1120 on
 PostgreSQL 16, 204 phishing ML engine tests, 115 of 115 features verified (including a browser tour, live public feeds
 and a live LLM), static security analysis (bandit) and dependency audit (pip-audit) with no findings.
 

@@ -30,6 +30,10 @@ model's answer. Means per call, with the largest call seen.
 | Deep analysis | on request, per attack story (cached per evidence fingerprint) | large | 1 | 3,008 | 1,819 |
 | Report section | each section of a generated report | large | 1 per section | 383 / 515 | 308 / 388 |
 | Report plan | each report described in words | small | 1 | 359 | 141 |
+| Dome Score baseline: setup answers drafted | once, at setup, when a lead asks | small | 1 | 421 | 59 |
+| Dome Score baseline: weights review | each review a lead asks for (usually one to three, once) | large | 1 | 927 / 950 | 874 / 1,125 |
+| Dome Score baseline: a lead's question | each question | large | 1 | 874 | 276 / 279 |
+| Dome Score re-baseline: impact | each re-baseline proposed (rare) | large | 1 | 375 | 664 / 712 |
 
 **What drives the size of a call.** The prompt grows with the evidence behind the item. For example, an incident
 touching more tools has more evidence rows, and a larger phishing campaign adds recipients. But each evidence item is
@@ -202,10 +206,12 @@ How to think about it:
 800 tokens - counted against the budgets and refused when over them). It runs once per new
 version (a failed version is re-checked a day later), so its cost is negligible next to the features. The **By
 feature** table keeps working across a version change: every call records the version that answered. A new
-generation waits for an administrator; compare its price before approving (*Models* card).
+generation waits for an administrator; compare its price on the provider's price list before approving.
 
 **The executive view's written brief** (`executive.brief`, asked for by a person, so their limits apply) narrates the
 view's computed figures on the large model; without a model the platform writes it from the same figures.
+
+**The Dome Score baseline** (`dome.profile_draft`, `dome.weights_review`, `dome.weights_qa`, `dome.rebaseline_impact`, asked for by a lead) runs once, when the weights are fixed, and again only for a re-baseline. The four rows in section 1 were measured on the demo estate on 1 December 2026 against the demo endpoint, which serves only gpt-4.1-mini, so the large-tier calls ran on it too: 13 calls (3 drafts, 6 reviews, 2 questions, 2 impact analyses). At gpt-4.1-mini's list price ($0.40 in / $1.60 out per million tokens) one guided setup - a draft, two reviews and a question - costs well under one cent. Without a model the platform writes the same analysis from the figures; the weights are identical either way.
 
 ---
 

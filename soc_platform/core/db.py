@@ -123,6 +123,7 @@ class Database:
         from soc_platform.core import watchlists as _watch  # noqa: F401
         from soc_platform.domains.phishing import models as _ph  # noqa: F401
         from soc_platform.domains.vulnerability import models as _vm  # noqa: F401
+        from soc_platform.intelligence import dome_baseline as _dome_base  # noqa: F401
         from soc_platform.intelligence import dome_score as _dome  # noqa: F401
         from soc_platform.intelligence import models as _intel  # noqa: F401
         from soc_platform.llm import catalogue as _llm_catalogue  # noqa: F401

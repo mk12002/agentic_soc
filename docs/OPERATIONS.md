@@ -135,7 +135,7 @@ tokens; a full demo run is about 50k). Prompts (redacted) and responses are kept
 | self_check | 1 h | platform consistency checks (see below) |
 | notify | 1 min | send new findings at or above the threshold to the configured Teams / Slack / webhook channels; retry failures |
 | llm_catalogue | 6 h | read the model provider's models; move each followed model line to its newest version in the same generation once it passes the platform's check; raise findings for a new generation awaiting approval, a failed check, a model being retired, and credentials expired or expiring within 3 days |
-| posture_snapshot | 6 h | the day's headline figures (Dome Score, open critical / high incidents, KEV open, SLA compliance, EDR and ATT&CK coverage, tools not delivering, automation rate, approvals waiting) for the executive view's trends - one row per day, updated by later runs that day |
+| posture_snapshot | 6 h | the day's headline figures (Dome Score, open critical / high incidents, KEV open, SLA compliance, EDR and ATT&CK coverage, tools not delivering, automation rate, approvals waiting) for the executive view's trends - one row per day, updated by later runs that day; it also keeps each Dome Score pillar's score and the baseline in force, so the trend can be recalculated after a re-baseline while past rows stay as reported |
 | actions | 1 min | run approved actions still waiting (e.g. approved by policy inside a job item, or left by a stopped process); mark any action stuck in `executing` longer than `SOC_ACTION_STUCK_SECONDS` (900) as `unverified` with a high finding - never re-run it |
 
 When several jobs are due at once (first start) they run in this order, vulnerability first, so incidents are

@@ -5,8 +5,10 @@ weighted average of the pillar scores that have data:
 
     Dome Score = round( sum(weight x pillar score) / sum(weight) )   over pillars with data and a weight above 0
 
-The weights are the organisation's choice (what matters more to this CISO), set by a lead, versioned and audited.
-Changing a weight changes only how the pillars are combined - never a pillar's own figure. The model plays no part.
+The weights are the organisation's choice (what matters more to this CISO): fixed once by a lead as the baseline
+(``dome_baseline``: manual, or suggested by a published formula and reviewed by the AI), then locked so the score stays
+comparable; only a re-baseline approved by a second lead changes them. Changing a weight changes only how the pillars
+are combined - never a pillar's own figure. The model never sets a weight.
 """
 
 from __future__ import annotations
@@ -96,13 +98,17 @@ class WeightStore:
         row = self.active_row()
         return _full(row.weights if row else None)
 
-    def save(self, weights: dict[str, Any], by: Any, note: str = "") -> DomeScoreWeights:
+    def save(self, weights: dict[str, Any], by: Any, note: str = "", *, _baseline: bool = False) -> DomeScoreWeights:
+        """Write the weights in force. Once a baseline has fixed them, only a baseline (``dome_baseline``) writes."""
         from soc_platform.core.audit import AuditLog
         from soc_platform.core.auth import Perm
+        from soc_platform.intelligence.dome_baseline import BaselineConflict, DomeBaseline
 
         # a lead decides how the headline figure is weighted; a service key or an agent never does
         if by.is_service or by.is_agent or not by.can(Perm.APPROVE_POLICY):
             raise PermissionError("a lead (approve_policy) sets the Dome Score weights")
+        if not _baseline and self.s.execute(select(DomeBaseline.id).limit(1)).first() is not None:
+            raise BaselineConflict("the weights are fixed by the baseline - propose a re-baseline to change them")
         problems = validate(weights)
         if problems:
             raise ValueError("; ".join(problems))
@@ -244,6 +250,12 @@ def dome_score(s: Session, registry: Any, weights: dict[str, Any] | None = None)
     w = _full(weights) if preview else store.active()
     row = store.active_row()
     out = combine(_measure(s, registry), w)
+    from soc_platform.intelligence.dome_baseline import BaselineStore
+
+    base = BaselineStore(s).current_row()
+    out.update({"baseline": ({"version": base.version, "kind": base.kind, "mode": base.mode,
+                              "approved_by": base.approved_by, "created_at": base.created_at.isoformat()}
+                             if base else None), "locked": base is not None})
     out.update({"generated_at": utcnow().isoformat(), "formula": FORMULA, "preview": preview,
                 "default_weights": dict(DEFAULT_WEIGHTS), "bands": {b: t for t, b in BANDS},
                 "weights_version": {"id": row.id, "set_by": row.set_by, "note": row.note,

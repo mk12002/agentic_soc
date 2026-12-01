@@ -75,6 +75,10 @@ KNOWN_WORKFLOWS: dict[str, tuple[str, str, str]] = {
     "llm.model_check": ("small", "person", "An administrator's check that each listed model answers"),
     "llm.model_upgrade_check": ("small", "scheduled", "The platform's check of a newer model version before using it"),
     "executive.brief": ("large", "person", "Executive view: the written brief over the computed figures"),
+    "dome.profile_draft": ("small", "person", "Dome Score baseline: drafts the setup answers for a lead to confirm"),
+    "dome.weights_review": ("large", "person", "Dome Score baseline: reviews the weights against the evidence"),
+    "dome.weights_qa": ("large", "person", "Dome Score baseline: answers a lead's question about the weights"),
+    "dome.rebaseline_impact": ("large", "person", "Dome Score re-baseline: what the new weights change"),
 }
 
 MIN_CALLS_FOR_ADVICE = 20

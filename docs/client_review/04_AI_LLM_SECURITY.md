@@ -63,6 +63,7 @@ exercised against the organisation's own tenants, volumes or users (covered by t
 | Report plan / report sections | A person building a report | Small / large |
 | Tuning draft | A lead describing a tuning change in words: noise, raise attention, an exercise, phishing auto-close, vulnerability priority and SLAs, or an action analysts keep rejecting (the draft is checked against the request and the data, previewed, and approved by a second lead before it applies) | Small |
 | Daily exposure and weekly VM report commentary | Scheduled | Small |
+| Dome Score baseline: setup answers draft, weights review, a lead's question, re-baseline impact | A lead fixing the weights once (or proposing a re-baseline). The AI writes cited words only: the weights come from a published formula or the lead's sliders, a statement proposing a value is dropped, and drafted answers count only once the lead confirms them | Small (draft) / large |
 
 The tuning draft was checked live against the real model with an overreaching request and a prompt-injection attempt. The platform's own checks removed everything the request did not state (no invented host pattern, nothing above medium severity, no expiry past the limit). The endpoint's content filter also refused the injection outright (jailbreak detected), and the platform then drafted from the words alone, telling the lead the model did not answer.
 

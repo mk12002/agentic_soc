@@ -59,7 +59,7 @@ async function Overview() {
   setMainG(__g, page('Overview', `Last ${o.window_days} days across phishing, incidents and vulnerabilities. Every figure is computed from stored records.`,
     btn('Refresh', 'refreshPage', [], 'ghost', 'refresh'),
     `${urgentStrip(urg, {take: can('investigate')})}<div class="grid g-kpi">
-      ${dome ? kpi('Dome Score', dome.score == null ? '–' : dome.score, `${esc(DOME_BAND[dome.band] || dome.band)} · <a href="#/dome-score">Pillars and weights</a>`, dome.band === 'weak') : ''}
+      ${dome ? kpi('Dome Score', dome.score == null ? '–' : dome.score, `${domeScale(dome.score, dome.bands)}<div>Posture out of 100 · <a href="#/dome-score">Pillars and weights</a></div>`, dome.band === 'weak') : ''}
       ${kpi('Open cases', nf(c.open), Object.entries(c.open_by_domain).map(([k, v]) => `${esc(cap(k))} ${v}`).join(' · ') || 'none')}
       ${kpi('Awaiting approval', nf(a.pending_approval), `<a href="#/approvals">Review queue</a>`, a.pending_approval > 0)}
       ${kpi('Automation rate', pct(a.automation_rate_pct / 100, 1), `${nf(a.autonomous)} of ${nf(a.in_window)} actions ran under policy`)}
@@ -1725,6 +1725,16 @@ async function approveBundle(id) {
 // CyberDome's posture figure (intelligence/dome_score.py). The server computes every pillar and the weighted score;
 // moving a weight asks the server for a preview, and nothing changes for anyone until a lead saves the weights.
 const DOME_BAND = {strong: 'Strong', fair: 'Fair', weak: 'Weak', 'no data': 'No data yet'};
+// The reference under a Dome Score tile: where the score sits on the weak / fair / strong scale (0-100), in one line
+function domeScale(score, bands) {
+  const fair = (bands || {}).fair ?? 60, strong = (bands || {}).strong ?? 80;
+  const at = score == null ? null : Math.max(0, Math.min(100, score));
+  const band = at == null ? '' : at >= strong ? 'strong' : at >= fair ? 'fair' : 'weak';
+  const lab = (k, text) => `<span class="${k === band ? 'on' : ''}">${text}</span>`;
+  return `<div class="dome-scale" role="img" aria-label="${at == null ? 'No score yet' : `${at} of 100, ${DOME_BAND[band]}`}: weak below ${fair}, fair ${fair} to ${strong - 1}, strong ${strong} and above">
+      <span class="w" style="width:${fair}%"></span><span class="f" style="width:${strong - fair}%"></span><span class="s" style="width:${100 - strong}%"></span>${at == null ? '' : `<i style="left:${at}%"></i>`}</div>
+    <div class="dome-scale-l">${lab('weak', 'Weak')}${lab('fair', `Fair ${fair}+`)}${lab('strong', `Strong ${strong}+`)}</div>`;
+}
 const postureColor = v => v == null ? 'var(--c-other)' : v >= 80 ? 'var(--c-low)' : v >= 60 ? 'var(--c-high)' : 'var(--c-critical)';
 const pbar = v => `<div class="pbar" aria-hidden="true"><span style="width:${v == null ? 0 : Math.max(2, v)}%;background:${postureColor(v)}"></span></div>`;
 function domeRing(score) {
@@ -1735,17 +1745,30 @@ function domeRing(score) {
     <text x="${c}" y="${c + 8}" text-anchor="middle" class="num">${score == null ? '–' : score}</text><text x="${c}" y="${c + 26}" text-anchor="middle" class="of">of 100</text></svg>`;
 }
 let DOME = null, DOME_SEQ = 0, DOME_T = null;
+// The baseline panel's state: how the weights are being set, the confirmed answers, the suggestion, the last analysis
+let DOMEB = {b: null, h: null, mode: 'manual', w: null, sug: null, review: null, reviewOf: null, answer: null, rebase: false, draft: null};
+const DOME_ANS = {by: {ai: 'AI', rule: 'Rule'}};
 async function DomeScore() {
   const __g = GEN;
-  const [d, h] = await Promise.all([api('/api/v1/dome-score'), api('/api/v1/dome-score/history')]);
+  const [d, h, b] = await Promise.all([api('/api/v1/dome-score'), api('/api/v1/dome-score/history'), api('/api/v1/dome-score/baseline')]);
   DOME = d;
-  const names = Object.fromEntries(d.pillars.map(p => [p.key, p.name]));
-  const v = d.weights_version;
+  DOMEB = {...DOMEB, b, h, w: domeClamp(d.weights, b.limits), sug: null, review: null, reviewOf: null, answer: null, draft: null, rebase: false,
+    mode: DOMEB.mode || 'manual'};
+  domeRender(__g);
+  if (document.getElementById('dome-preview')) domePreview();
+}
+const domeClamp = (w, L) => Object.fromEntries(Object.entries(w).map(([k, v]) => [k, Math.max(L.min, Math.min(L.max, Math.round(Number(v) || 0)))]));
+const domeNames = () => Object.fromEntries((DOME ? DOME.pillars : []).map(p => [p.key, p.name]));
+function domeRender(g) {
+  const d = DOME, h = DOMEB.h, b = DOMEB.b;
+  const names = domeNames();
+  const v = d.weights_version, base = b.baseline;
   const counted = d.pillars.filter(p => p.counted).length;
   const hero = `<div class="dome-hero">${domeRing(d.score)}<div class="stack" style="gap:6px">
       <div class="dome-band ${esc(d.band.replace(' ', '-'))}">${esc(DOME_BAND[d.band] || d.band)}</div>
       <div class="small muted">${counted} of ${d.pillars.length} pillars counted · strong from ${d.bands.strong}, fair from ${d.bands.fair}</div>
-      <div class="small muted">${v ? `Weights set by ${esc(v.set_by)} on ${esc(dt(v.created_at))} UTC${v.note ? ` - ${esc(v.note)}` : ''}` : 'Default weights (no lead has changed them)'}</div>
+      <div class="small muted">${base ? `Weights fixed: baseline ${esc(base.version)} (${esc(base.mode)}), approved by ${esc(base.approved_by)} on ${esc(dt(base.created_at))} UTC`
+        : v ? `Weights set by ${esc(v.set_by)} on ${esc(dt(v.created_at))} UTC - not fixed as a baseline yet` : 'Default weights - not fixed as a baseline yet'}</div>
       <div class="small muted">Computed ${esc(dt(d.generated_at))} UTC. No figure on this page is written by AI.</div></div></div>`;
   const rows = d.pillars.map(p => `<tr><td><div class="t-title"><a href="${esc(p.link)}">${esc(p.name)}</a></div><div class="t-sub">${esc(p.module)}</div></td>
     <td><div class="inline" style="gap:10px">${pbar(p.score)}<span class="score">${p.score == null ? '–' : p.score}</span></div></td>
@@ -1754,48 +1777,151 @@ async function DomeScore() {
     <td class="num strong">${p.counted ? p.contribution.toFixed(1) : '–'}</td></tr>`);
   const pillars = table(['Pillar', 'Score', 'What it counts', {h: 'Weight', num: true}, {h: 'Counts for', num: true}, {h: 'Points', num: true}], rows)
     + `<div class="small muted" style="padding:10px 16px">Points are each pillar's share of the score (shown to one decimal); they add up to ${d.score == null ? 'the score' : d.score}. A pillar with no data is left out and the others share its weight.</div>`;
-  const lead = can('approve_policy');
-  const wrows = d.pillars.map(p => `<div><div class="t-title">${esc(p.name)}</div><div class="t-sub">${esc(p.module)}</div></div>
-    <div class="slider"><input type="range" min="0" max="100" step="1" value="${p.weight}" id="dw-${esc(p.key)}" data-input="domeWeight" data-key="${esc(p.key)}" aria-label="${esc(p.name)} weight"></div>
-    <input class="input" type="number" min="0" max="100" step="1" value="${p.weight}" id="dn-${esc(p.key)}" data-input="domeWeight" data-key="${esc(p.key)}" aria-label="${esc(p.name)} weight value">
-    <div class="share small muted num" id="ds-${esc(p.key)}">${p.counted ? nf(p.share_pct) + ' %' : '–'}</div>`).join('');
-  const weights = `<div class="wgrid"><div class="hd">Pillar</div><div class="hd slider">Weight</div><div class="hd">0-100</div><div class="hd share">Share</div>${wrows}</div>
-    <div class="dome-preview mt" id="dome-preview" aria-live="polite">Score with these weights: <b>${d.score == null ? '–' : d.score}</b> <span class="muted">(the weights in force)</span></div>
-    ${lead ? `<div class="inline mt" style="gap:8px;flex-wrap:wrap"><input class="input" id="dome-note" maxlength="2000" style="flex:1;min-width:220px" placeholder="Why the weights change (kept in the audit log)" aria-label="Reason for the change">
-      ${btn('Save weights', 'saveDomeWeights', [], 'primary')}</div>` : ''}
-    <div class="inline mt" style="gap:8px;flex-wrap:wrap">${btn('Undo changes', 'resetDomeWeights', ['current'], 'ghost sm')}${btn('Default weights', 'resetDomeWeights', ['default'], 'ghost sm')}</div>
-    ${lead ? '' : '<div class="small muted mt">Only a lead can save weights for everyone; you can try weights here and nothing is saved.</div>'}`;
   const how = `<p style="margin-top:0">${esc(d.formula)}</p>
     <dl class="kv"><dt>Strong</dt><dd>${d.bands.strong} and above</dd><dt>Fair</dt><dd>${d.bands.fair} to ${d.bands.strong - 1}</dd><dt>Weak</dt><dd>below ${d.bands.fair}</dd></dl>
-    <p class="small muted">Weights decide how much each pillar counts; they never change a pillar's own figure. Each pillar is computed by the platform from the records behind its link, so anyone can recompute the score from this page. Every change of weights is versioned and written to the audit log.</p>`;
-  const wsum = w => Object.entries(w).filter(([, x]) => x > 0).map(([k, x]) => `${esc(names[k] || k)} ${x}`).join(' · ');
-  const hist = h.versions.length ? h.versions.map(x => `<div class="list-row"><div class="grow"><div class="t-title">${esc(dt(x.created_at))} UTC · ${esc(x.set_by)}</div>
-      <div class="t-sub">${wsum(x.weights)}${x.note ? ` - ${esc(x.note)}` : ''}</div></div></div>`).join('')
-    : empty(`No changes yet. Default weights: ${Object.entries(h.default_weights).map(([k, x]) => `${names[k] || k} ${x}`).join(' · ')}.`);
-  setMainG(__g, page('Dome Score', "One posture figure for the whole estate: eight pillars, each computed from your tools' records, combined by weights your security leads choose. Every pillar links to its records.",
+    <p class="small muted">The weights are fixed once, as the baseline, so the score stays comparable over time. Rules calculate, the AI analyses and challenges, people decide: the AI never writes a weight. Only a re-baseline - proposed by one lead with a reason and approved by another - changes them. Weights never change a pillar's own figure.</p>`;
+  const weightsCard = base && !DOMEB.rebase ? domeLockedCard(base, b) : domeEditorCard(!!base);
+  setMainG(g, page('Dome Score', "One posture figure for the whole estate: eight pillars, each computed from your tools' records, combined by weights fixed once as the baseline. Every pillar links to its records.",
     btn('Refresh', 'refreshPage', [], 'ghost', 'refresh'),
     `${card('', hero)}
     <div class="mt">${card('Pillars', pillars, {sub: 'each from 0 to 100, computed by the platform', flush: true})}</div>
-    <div class="grid g-2 mt">${card('Weights', weights, {sub: lead ? 'try weights, then save them for everyone' : 'try other weights'})}${card('How the score is made', how)}</div>
-    <div class="mt">${card('Weight history', hist, {sub: 'newest first'})}</div>`));
+    ${b.proposal ? `<div class="mt">${domeProposalCard(b.proposal, base)}</div>` : ''}
+    <div class="grid g-2 mt">${weightsCard}${card('How the score is made', how)}</div>
+    <div class="mt">${domeHistoryCard(h, names)}</div>`));
 }
+// ---------------------------------------------------------------- fixed: the baseline record
+function domeLockedCard(base, b) {
+  const names = domeNames(), lead = can('approve_policy');
+  const inp = base.inputs || {}, prof = inp.profile || {}, changes = inp.human_changes || {};
+  const rows = Object.keys(base.weights).map(k => `<tr><td>${esc(names[k] || k)}</td><td class="num strong">${nf(base.weights[k])}</td>${base.suggested ? `<td class="num muted">${nf(base.suggested[k])}</td>` : ''}</tr>`);
+  const answers = Object.entries(prof).map(([k, x]) => `<dt>${esc((b.questions[k] || {}).question || k)}</dt><dd>${esc([].concat(x).map(cap).join(', '))}</dd>`).join('');
+  const record = `<details class="mt"><summary class="small">Baseline record: inputs, changes and the analysis the lead read</summary>
+      <dl class="kv mt">${answers || '<dt>Setup answers</dt><dd>none (manual)</dd>'}<dt>Formula</dt><dd>version ${esc(inp.formula_version)}</dd>
+      <dt>Changed by the lead</dt><dd>${Object.keys(changes).length ? Object.entries(changes).map(([k, c]) => `${esc(names[k] || k)} ${nf(c.suggested)} → ${nf(c.chosen)}`).join(' · ') : base.mode === 'autonomous' ? 'none - as suggested' : 'set by hand'}</dd></dl>
+      ${base.analysis ? `<div class="mt">${domeAnalysisHtml(base.analysis)}${base.analysis.of_these_weights === false ? '<div class="small muted">That analysis was of slightly different weights.</div>' : ''}</div>` : '<div class="small muted mt">No analysis was attached.</div>'}</details>`;
+  const body = `<div class="small">Baseline ${esc(base.version)} · ${esc(cap(base.mode))} · ${base.kind === 'rebaseline' ? `proposed by ${esc(base.proposed_by)}, ` : ''}approved by ${esc(base.approved_by)} on ${esc(dt(base.created_at))} UTC${base.note ? ` - ${esc(base.note)}` : ''}</div>
+    ${table(['Pillar', {h: 'Weight', num: 1}, ...(base.suggested ? [{h: 'Suggested', num: 1}] : [])], rows, {flush: true})}
+    ${record}
+    ${lead && !b.proposal ? `<div class="mt">${btn('Propose a re-baseline', 'domeRebase', [true], 'sm')}</div><div class="small muted">Rare: for a large change such as a merger or a move to the cloud. A second lead approves; past scores stay archived as reported.</div>` : ''}`;
+  return card('Weights - fixed', body, {sub: 'locked so the score stays comparable'});
+}
+function domeProposalCard(p, base) {
+  const names = domeNames(), lead = can('approve_policy'), mine = window.ME && String(window.ME.id || '').toLowerCase() === String(p.proposed_by).toLowerCase();
+  const from = (p.inputs || {}).from_weights || (base || {}).weights || {};
+  const rows = Object.keys(p.weights).map(k => `<tr><td>${esc(names[k] || k)}</td><td class="num">${nf(from[k])}</td><td class="num strong">${nf(p.weights[k])}</td></tr>`);
+  return card('Re-baseline waiting for a second lead', `<div class="small">Proposed by ${esc(p.proposed_by)} on ${esc(dt(p.created_at))} UTC (${esc(p.mode)}): ${esc(p.note)}</div>
+    ${table(['Pillar', {h: 'Now', num: 1}, {h: 'Proposed', num: 1}], rows, {flush: true})}
+    ${p.analysis ? `<div class="mt"><div class="t-title small">What it changes</div>${domeAnalysisHtml(p.analysis)}</div>` : ''}
+    ${lead ? `<div class="form-row mt"><input class="input" id="dd-note" maxlength="2000" placeholder="Note (kept in the audit log)" aria-label="Decision note">
+      ${mine ? '' : btn('Approve', 'domeDecide', ['approve', p.id], 'primary sm')}${btn(mine ? 'Withdraw' : 'Reject', 'domeDecide', ['reject', p.id], 'sm')}</div>
+      ${mine ? '<div class="small muted">You proposed it: a different lead approves.</div>' : ''}` : ''}`, {sub: 'four-eyes'});
+}
+// ---------------------------------------------------------------- not fixed yet (or a re-baseline): the editor
+function domeEditorCard(rebase) {
+  const b = DOMEB.b, L = b.limits, lead = can('approve_policy'), names = domeNames();
+  const total = Object.values(DOMEB.w).reduce((a, x) => a + x, 0);
+  const seg = `<div class="seg" role="group" aria-label="How the weights are set">${[['manual', 'Manual'], ['autonomous', 'Autonomous']].map(([m, l]) =>
+    `<button class="${DOMEB.mode === m ? 'on' : ''}" data-fn="domeMode" data-args="${arg(m)}" aria-pressed="${DOMEB.mode === m}">${l}</button>`).join('')}</div>`;
+  const explain = DOMEB.mode === 'manual'
+    ? 'Set the weights with the sliders. The AI can review them against the evidence before you fix them.'
+    : 'The platform suggests the weights from a published formula over your tools, estate, blind spots, cases and the answers you confirm; the AI analyses them; you adjust and decide.';
+  const profile = DOMEB.mode === 'autonomous' && lead ? domeProfileHtml(b) : '';
+  const wrows = DOME.pillars.map(p => `<div><div class="t-title">${esc(p.name)}</div><div class="t-sub">${esc(p.module)}</div></div>
+    <div class="slider"><input type="range" min="${L.min}" max="${L.max}" step="1" value="${DOMEB.w[p.key]}" id="dw-${esc(p.key)}" data-input="domeWeight" data-key="${esc(p.key)}" aria-label="${esc(p.name)} weight"></div>
+    <input class="input" type="number" min="${L.min}" max="${L.max}" step="1" value="${DOMEB.w[p.key]}" id="dn-${esc(p.key)}" data-input="domeWeight" data-key="${esc(p.key)}" aria-label="${esc(p.name)} weight value">
+    <div class="share small muted num" id="ds-${esc(p.key)}">–</div>`).join('');
+  const reasons = DOMEB.sug ? domeReasonsHtml(DOMEB.sug, names) : '';
+  const body = `${lead ? `<div class="inline" style="gap:10px;flex-wrap:wrap">${seg}<span class="small muted">${esc(explain)}</span></div>` : ''}
+    ${profile}${reasons}
+    <div class="wgrid mt"><div class="hd">Pillar</div><div class="hd slider">Weight</div><div class="hd">${L.min}-${L.max}</div><div class="hd share">Share</div>${wrows}</div>
+    <div class="small mt" id="dome-total" aria-live="polite">${domeTotalText(total, L)}</div>
+    <div class="dome-preview mt" id="dome-preview" aria-live="polite">Score with these weights: <b>${DOME.score == null ? '–' : DOME.score}</b> <span class="muted">(the weights in force)</span></div>
+    <div class="inline mt" style="gap:8px;flex-wrap:wrap">${btn('Undo changes', 'resetDomeWeights', ['current'], 'ghost sm')}${btn('Default weights', 'resetDomeWeights', ['default'], 'ghost sm')}</div>
+    ${lead ? `<div class="mt">${btn(DOMEB.mode === 'manual' ? 'Ask the AI to review these weights' : 'Review again', 'domeReview', [], 'sm')}</div>
+      <div id="drev">${DOMEB.review ? domeReviewHtml() : ''}</div>
+      <div class="form-row mt"><input class="input" id="dq" maxlength="1000" placeholder="Ask about the weights, e.g. why is Cloud low?" aria-label="Question about the weights" data-enter="domeAsk">${btn('Ask', 'domeAsk', [], 'sm')}</div>
+      <div id="dans">${DOMEB.answer ? domeAnalysisHtml(DOMEB.answer) : ''}</div>
+      <div class="form-row mt"><input class="input" id="dome-note" maxlength="2000" placeholder="${rebase ? 'Why re-baseline (required; kept in the audit log)' : 'Why these weights (kept in the audit log)'}" aria-label="Reason">
+        ${btn(rebase ? 'Propose re-baseline' : 'Fix these weights', 'domeFix', [], 'primary')}${rebase ? btn('Cancel', 'domeRebase', [false], 'ghost') : ''}</div>
+      <div class="small muted">${rebase ? 'A different lead approves the re-baseline; until then the current weights stay in force.' : 'Fixing locks the weights: from then on only a re-baseline approved by a second lead changes them.'}</div>`
+    : '<div class="small muted mt">A lead fixes the weights once; you can try weights here and nothing is saved.</div>'}`;
+  return card(rebase ? 'Propose a re-baseline' : 'Weights - fix them once', body, {sub: rebase ? 'one lead proposes, another approves' : 'not fixed yet'});
+}
+const domeTotalText = (t, L) => t === L.total ? `Total <b>${t}</b> of ${L.total}` : `Total <b style="color:var(--crit)">${t}</b> of ${L.total} - the weights must add up to exactly ${L.total} to be fixed`;
+function domeProfileHtml(b) {
+  const P = DOMEB.profile || {};
+  const qs = Object.entries(b.questions).map(([k, q]) => q.multi
+    ? `<div><div class="small">${esc(q.question)}</div><div class="inline" style="gap:10px;flex-wrap:wrap">${q.choices.map(c => `<label class="inline small"><input type="checkbox" id="dpq-${esc(k)}-${esc(c)}"${[].concat(P[k] || []).includes(c) ? ' checked' : ''}> ${esc(cap(c))}</label>`).join('')}</div></div>`
+    : `<label class="small" style="display:block">${esc(q.question)}<select id="dpq-${esc(k)}" style="display:block;width:100%;max-width:260px"><option value="">–</option>${q.choices.map(c => `<option value="${esc(c)}"${P[k] === c ? ' selected' : ''}>${esc(cap(c))}</option>`).join('')}</select></label>`).join('');
+  const dr = DOMEB.draft;
+  return `<div class="mt"><div class="t-title small">1. About the organisation</div>
+    <div class="form-row mt"><textarea id="dp-desc" rows="2" maxlength="2000" style="flex:1;min-width:220px" placeholder="Optional: describe the organisation in a few lines - the AI drafts the answers below for you to check" aria-label="Describe the organisation">${esc((dr || {}).desc || '')}</textarea>${btn('Draft answers', 'domeDraft', [], 'sm')}</div>
+    ${dr ? `<div class="small muted">${esc(dr.source === 'llm' ? 'Drafted by the AI from your words' : 'Drafted by the platform from the estate')} - ${esc(dr.note)}${Object.keys(dr.reasons || {}).length ? ' ' + Object.entries(dr.reasons).map(([k, x]) => `${esc(cap(k))}: ${esc(x)}`).join('; ') : ''}${dr.llm_notice ? ` <span class="muted">(${esc(dr.llm_notice)})</span>` : ''}</div>` : ''}
+    <div class="grid g-2 mt" style="gap:10px">${qs}</div>
+    <div class="mt">${btn('2. Confirm answers and suggest weights', 'domeSuggest', [], 'sm')}</div></div>`;
+}
+function domeReasonsHtml(sug, names) {
+  const rows = Object.keys(sug.weights).map(k => `<tr><td>${esc(names[k] || k)}</td><td class="num strong">${nf(sug.weights[k])}</td>
+    <td class="small">${sug.reasons[k].map(r => `${esc(r.text)} <span class="muted">(${r.points > 0 ? '+' : ''}${nf(r.points)})</span>`).join('<br>')}</td></tr>`);
+  return `<div class="mt"><div class="t-title small">3. Suggested weights - from the formula (version ${esc(sug.formula_version)}), never from the AI</div>
+    ${table(['Pillar', {h: 'Suggested', num: 1}, 'Why (points before scaling to 100)'], rows, {flush: true})}
+    ${(sug.notes || []).map(n => `<div class="small muted">${esc(n)}</div>`).join('')}
+    <div class="small muted">The sliders below now hold these weights: adjust them if you disagree, then fix them.</div></div>`;
+}
+function domeAnalysisHtml(r) {
+  const names = domeNames();
+  const claims = (r.claims || []).map(c => `<li>${esc(c.text)} <span class="mono small muted">${esc((c.evidence_ids || []).join(', '))}</span></li>`).join('');
+  const tens = (r.tensions || []).map(t => `<li><span class="tag">${esc(DOME_ANS.by[t.by] || t.by)}</span> <b>${esc(names[t.pillar] || t.pillar)}</b>: ${esc(t.text)} <span class="mono small muted">${esc((t.evidence_ids || []).join(', '))}</span></li>`).join('');
+  return `<div class="callout info dome-analysis mt"><div class="small">${esc(r.summary || '')}</div>
+    ${claims ? `<ul class="small" style="margin:6px 0 0 18px">${claims}</ul>` : ''}
+    ${tens ? `<div class="small mt"><b>Tensions to consider</b></div><ul class="small" style="margin:4px 0 0 18px">${tens}</ul>` : ''}
+    <div class="t-sub mt">${r.source === 'llm' ? 'Written by the AI from the evidence; every statement cites it, and the AI never sets a weight.' : 'Written by the platform from the figures.'}${r.llm_notice ? ' ' + esc(r.llm_notice) : ''}</div></div>`;
+}
+function domeReviewHtml() {
+  const stale = DOMEB.reviewOf !== JSON.stringify(DOMEB.w);
+  return `<div class="t-title small mt">${DOMEB.mode === 'autonomous' ? '4. ' : ''}Analysis of these weights</div>${domeAnalysisHtml(DOMEB.review)}${stale ? '<div class="small muted">You changed the weights since this analysis - review again to analyse the new ones.</div>' : ''}`;
+}
+function domeHistoryCard(h, names) {
+  const marks = h.rebaselines.length ? h.rebaselines.map(x => `${x.kind === 'initial' ? 'fixed' : 're-baselined'} ${esc(x.day)} (baseline ${esc(x.version)})`).join(' · ') : 'no baseline fixed yet';
+  const wsum = w => w ? Object.entries(w).map(([k, x]) => `${esc(names[k] || k)} ${x}`).join(' · ') : '–';
+  const arch = h.archive.slice().reverse().map(a => `<tr><td class="mono small">${esc(a.day)}</td><td class="num">${a.score == null ? '–' : a.score}</td><td class="small">${a.baseline == null ? '–' : 'baseline ' + esc(a.baseline)}</td><td class="small muted">${wsum(a.weights)}</td></tr>`);
+  const vers = h.versions.length ? h.versions.map(x => `<div class="list-row"><div class="grow"><div class="t-title">${esc(dt(x.created_at))} UTC · ${esc(x.set_by)}</div>
+      <div class="t-sub">${wsum(x.weights)}${x.note ? ` - ${esc(x.note)}` : ''}</div></div></div>`).join('') : empty('No weights saved yet.');
+  return card('Score history', `${sparkLine(h.trend.map(x => ({label: x.day.slice(5), value: x.score})), {label: 'Dome Score under the current weights', empty: 'Not enough history yet'})}
+    <div class="small muted">Recalculated under the current weights, so the trend is comparable from start to finish · ${marks}</div>
+    ${h.note ? `<div class="small muted">${esc(h.note)}</div>` : ''}
+    <details class="mt"><summary class="small">Archive - scores as reported at the time (${h.archive.length} day${h.archive.length === 1 ? '' : 's'})</summary>
+      ${table(['Day', {h: 'Score', num: 1}, 'Baseline in force', 'Weights then'], arch, {flush: true, empty: 'No daily snapshot yet.'})}</details>
+    <details class="mt"><summary class="small">Every change of weights (${h.versions.length})</summary>${vers}</details>`, {sub: 'trend and archive'});
+}
+// ---------------------------------------------------------------- the editor's controls
 function domeInputs() {
+  const L = DOMEB.b ? DOMEB.b.limits : {min: 0, max: 100};
   return Object.fromEntries((DOME ? DOME.pillars : []).map(p => {
     const el = document.getElementById('dn-' + p.key);
-    return [p.key, Math.max(0, Math.min(100, Math.round(Number(el && el.value) || 0)))];
+    return [p.key, Math.max(L.min, Math.min(L.max, Math.round(Number(el && el.value) || 0)))];
   }));
 }
-function domeWeight(el) {
-  const k = el.dataset.key;
-  const v = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0)));
-  ['dw-', 'dn-'].forEach(pre => { const x = document.getElementById(pre + k); if (x && x !== el) x.value = v; });
+function domeSetSliders(w) {
+  Object.entries(w).forEach(([k, v]) => ['dw-', 'dn-'].forEach(pre => { const x = document.getElementById(pre + k); if (x) x.value = v; }));
+  DOMEB.w = domeInputs();
+  domeTotals();
+}
+function domeTotals() {
+  const t = document.getElementById('dome-total'); if (t) t.innerHTML = domeTotalText(Object.values(DOMEB.w).reduce((a, x) => a + x, 0), DOMEB.b.limits);
   clearTimeout(DOME_T);
   DOME_T = setTimeout(domePreview, 250);
+}
+function domeWeight(el) {
+  const k = el.dataset.key, L = DOMEB.b.limits;
+  const v = Math.max(L.min, Math.min(L.max, Math.round(Number(el.value) || 0)));
+  ['dw-', 'dn-'].forEach(pre => { const x = document.getElementById(pre + k); if (x && x !== el) x.value = v; });
+  DOMEB.w = {...DOMEB.w, [k]: v};
+  domeTotals();
 }
 async function domePreview() {
   const box = document.getElementById('dome-preview'); if (!box || !DOME) return;
   const w = domeInputs();
-  if (!Object.values(w).some(x => x > 0)) { box.innerHTML = 'At least one pillar needs a weight above 0.'; return; }
   const seq = ++DOME_SEQ;
   const r = await post('/api/v1/dome-score/preview', {weights: w});
   if (seq !== DOME_SEQ || !document.getElementById('dome-preview')) return;     // a newer preview is on its way
@@ -1805,14 +1931,81 @@ async function domePreview() {
 }
 function resetDomeWeights(which) {
   if (!DOME) return;
-  const src = which === 'default' ? DOME.default_weights : DOME.weights;
-  Object.entries(src).forEach(([k, v]) => ['dw-', 'dn-'].forEach(pre => { const x = document.getElementById(pre + k); if (x) x.value = v; }));
-  domePreview();
+  domeSetSliders(which === 'default' ? DOME.default_weights : (DOMEB.sug ? DOMEB.sug.weights : DOME.weights));
 }
-async function saveDomeWeights() {
+function domeReadProfile() {
+  const out = {};
+  Object.entries((DOMEB.b || {}).questions || {}).forEach(([k, q]) => {
+    if (q.multi) { const v = q.choices.filter(c => { const el = document.getElementById(`dpq-${k}-${c}`); return el && el.checked; }); if (v.length) out[k] = v; }
+    else { const el = document.getElementById('dpq-' + k); if (el && el.value) out[k] = el.value; }
+  });
+  return out;
+}
+function domeKeep() {   // carry what is on screen across a re-render
+  if (document.getElementById('dn-identity')) DOMEB.w = domeInputs();
+  if (document.getElementById('dpq-industry')) DOMEB.profile = domeReadProfile();
+  const desc = document.getElementById('dp-desc'); if (desc && DOMEB.draft) DOMEB.draft.desc = desc.value;
+}
+function domeMode(m) { domeKeep(); DOMEB.mode = m; domeRender(GEN); domePreview(); }
+function domeRebase(on) {
+  DOMEB.rebase = !!on; DOMEB.sug = null; DOMEB.review = null; DOMEB.answer = null;
+  if (on && DOMEB.b.baseline) DOMEB.w = {...DOMEB.b.baseline.weights};
+  domeRender(GEN); if (on) domePreview();
+}
+async function domeDraft() {
+  domeKeep();
+  const desc = (($('#dp-desc') || {}).value || '').trim();
+  const r = await post('/api/v1/dome-score/profile/draft', {description: desc});
+  DOMEB.draft = {...r, desc};
+  DOMEB.profile = r.answers || {};
+  domeRender(GEN); domePreview();
+  toast('Answers drafted - check each one before you confirm');
+}
+async function domeSuggest() {
+  domeKeep();
+  const s = await post('/api/v1/dome-score/suggest', {profile: DOMEB.profile || {}});
+  DOMEB.sug = s; DOMEB.w = {...s.weights}; DOMEB.review = null; DOMEB.answer = null;
+  domeRender(GEN); domePreview();
+  await domeReview();
+}
+const domeTotalOk = () => Object.values(DOMEB.w).reduce((a, x) => a + x, 0) === DOMEB.b.limits.total;
+async function domeReview() {
+  domeKeep();
+  if (!domeTotalOk()) { toast(`The weights must add up to exactly ${DOMEB.b.limits.total} before they are reviewed`, true); return; }
+  const box = $('#drev'); if (box) box.innerHTML = '<div class="small muted mt">Analysing…</div>';
+  const w = {...DOMEB.w};
+  const r = await post('/api/v1/dome-score/review', {mode: DOMEB.mode, weights: w, profile: DOMEB.mode === 'autonomous' ? (DOMEB.profile || {}) : {}});
+  DOMEB.review = r; DOMEB.reviewOf = JSON.stringify(w);
+  const b2 = $('#drev'); if (b2) b2.innerHTML = domeReviewHtml();
+}
+async function domeAsk() {
+  domeKeep();
+  const q = (($('#dq') || {}).value || '').trim(); if (!q) return;
+  if (!domeTotalOk()) { toast(`The weights must add up to exactly ${DOMEB.b.limits.total} first`, true); return; }
+  const r = await post('/api/v1/dome-score/ask', {mode: DOMEB.mode, weights: DOMEB.w, question: q, profile: DOMEB.mode === 'autonomous' ? (DOMEB.profile || {}) : {}});
+  DOMEB.answer = r;
+  const box = $('#dans'); if (box) box.innerHTML = `<div class="small mt"><b>${esc(q)}</b></div>${domeAnalysisHtml(r)}`;
+}
+async function domeFix() {
+  domeKeep();
+  if (!domeTotalOk()) { toast(`The weights must add up to exactly ${DOMEB.b.limits.total}`, true); return; }
   const note = (($('#dome-note') || {}).value || '').trim();
-  const r = await api('/api/v1/dome-score/weights', {method: 'PUT', body: JSON.stringify({weights: domeInputs(), note})});
-  toast(`Weights saved. Dome Score ${r.score == null ? 'has no data yet' : 'is now ' + r.score}.`);
+  const body = {mode: DOMEB.mode, weights: DOMEB.w, profile: DOMEB.mode === 'autonomous' ? (DOMEB.profile || {}) : {}, note,
+    review_id: DOMEB.review && DOMEB.reviewOf === JSON.stringify(DOMEB.w) ? DOMEB.review.id : null};
+  if (DOMEB.rebase) {
+    if (!note) { toast('A re-baseline needs a reason', true); return; }
+    await post('/api/v1/dome-score/rebaseline', body);
+    toast('Re-baseline proposed - a different lead approves it');
+  } else {
+    const r = await post('/api/v1/dome-score/baseline', body);
+    toast(`Weights fixed as baseline ${r.baseline.version}. Dome Score ${r.score.score == null ? 'has no data yet' : 'is ' + r.score.score}.`);
+  }
+  DomeScore();
+}
+async function domeDecide(what, id) {
+  const note = (($('#dd-note') || {}).value || '').trim();
+  const r = await post(`/api/v1/dome-score/rebaseline/${encodeURIComponent(id)}/${what}`, {note});
+  toast(what === 'approve' ? `Re-baseline approved: baseline ${r.baseline.version} is in force` : 'Re-baseline rejected - nothing changed');
   DomeScore();
 }
 
@@ -1831,13 +2024,14 @@ function sparkLine(points, o = {}) {
     ${xy.map(([x, y], i) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.5" style="fill:var(--accent)"><title>${esc(pts[i].label)}: ${pts[i].value}</title></circle>`).join('')}
     <text x="0" y="${h - 4}">${esc(pts[0].label)}</text><text x="${w}" y="${h - 4}" text-anchor="end">${esc(pts[pts.length - 1].label)}</text></svg>`;
 }
-function execTile(h) {
+function execTile(h, P) {
   const v = h.value == null ? '–' : `${nf(h.value)}${h.unit || ''}`;
   const arrow = h.delta == null ? '' : h.delta > 0 ? '▲' : h.delta < 0 ? '▼' : '■';
   const tone = {better: 'var(--low)', worse: 'var(--crit)', flat: 'var(--text-3)'}[h.trend] || 'var(--text-3)';
   const foot = h.delta == null ? (h.previous == null ? 'no figure for the period before yet' : `previous ${nf(h.previous)}${h.unit || ''}`)
     : `<span style="color:${tone}">${arrow} ${nf(Math.abs(h.delta))}${h.unit === '%' ? ' pts' : h.unit || ''}</span> vs previous ${nf(h.previous)}${h.unit || ''}`;
-  return `<a class="card kpi exec-kpi" href="${esc(h.link)}"><div class="label">${esc(h.label)}</div><div class="value">${v}</div><div class="foot">${foot}</div></a>`;
+  const ref = h.key === 'dome_score' ? domeScale(h.value, (P || {}).bands) : '';   // the score's scale, at a glance
+  return `<a class="card kpi exec-kpi" href="${esc(h.link)}"><div class="label">${esc(h.label)}</div><div class="value">${v}</div>${ref}<div class="foot">${foot}</div></a>`;
 }
 function execAgenda(a) {
   const tabs = `<div class="seg" role="group" aria-label="When">${Object.keys(BUCKET_LABEL).map(b => `<button class="${b === EXEC.bucket ? 'on' : ''}" data-fn="execBucket" data-args="${arg(b)}">${esc(BUCKET_LABEL[b])} <span class="muted">${nf(a.counts[b])}</span></button>`).join('')}</div>`;
@@ -1896,7 +2090,7 @@ async function Executive() {
   const brief = `<div id="exec-brief">${btn('Write a brief from these figures', 'execBrief', [], 'sm')}</div>`;
   setMainG(__g, page('Executive view', `Everything security across the organisation, computed from the records - no figure here is written by AI. Last ${v.period_days} days against the ${v.period_days} before; computed ${esc(dt(v.generated_at))} UTC.`,
     `${period}${btn('Board pack', 'goTo', ['#/reports'], 'sm')}`,
-    `${urgentStrip(urg, {take: false})}<div class="grid g-4 exec-kpis">${v.headline.map(execTile).join('')}</div>
+    `${urgentStrip(urg, {take: false})}<div class="grid g-4 exec-kpis">${v.headline.map(h => execTile(h, v.posture)).join('')}</div>
     <div class="grid g-2e mt">${execAgenda(v.agenda)}${posture}</div>
     <div class="mt">${card('Brief', brief, {sub: 'the model only narrates the figures above and cites each one; without it the platform writes the brief'})}</div>
     <details class="exec-more mt"><summary>More detail - incidents, vulnerabilities, phishing, coverage, operations, governance, third parties${v.ai ? ', AI use' : ''}</summary>
@@ -1918,6 +2112,6 @@ async function execBrief() {
 window.VIEWS = {executive: Executive, trace: Trace, search: Search, story: Story, overview: Overview, 'dome-score': DomeScore, intelligence: Intelligence, cases: Cases, entity: Entity, approvals: Approvals, phishing: Phishing,
   suppliers: Suppliers, vulnerabilities: Vulnerabilities, cloud: Cloud, coverage: Coverage, 'shadow-it': ShadowIt, integrations: Integrations, 'ai-usage': AiUsage,
   policy: Policy, reports: Reports, access: Access, audit: Audit, watchlists: Watchlists, tuning: Tuning};
-Object.assign(ALLOWED, {takeUrgent, execPeriod, execBucket, execBrief, domeWeight, resetDomeWeights, saveDomeWeights, saveValueInput, casePage, approvalPage, actDetail, showMore, notifyTest, assignCase, addNote, ownerFilter, reportPlan, buildPlanned, savePlanned, buildTemplate, runDeep, approveBundle, approvalFilter, intelAll, askIntel, refreshIntel, insightAct, intelFilter, caseFilter, runInc, runPh, act, decide, upload, vmRefresh, ticketSync,
+Object.assign(ALLOWED, {takeUrgent, execPeriod, execBucket, execBrief, domeWeight, resetDomeWeights, domeMode, domeRebase, domeDraft, domeSuggest, domeReview, domeAsk, domeFix, domeDecide, saveValueInput, casePage, approvalPage, actDetail, showMore, notifyTest, assignCase, addNote, ownerFilter, reportPlan, buildPlanned, savePlanned, buildTemplate, runDeep, approveBundle, approvalFilter, intelAll, askIntel, refreshIntel, insightAct, intelFilter, caseFilter, runInc, runPh, act, decide, upload, vmRefresh, ticketSync,
   campaign, vmAsk, misRoute, misVerb, ownUpload, ownClear, testConn, runJob, preflight, configure, pauseConn, proposeConfig, approveConfig,
   rejectConfig, closePanel, showHistory, showImport, importConfig, restoreConfig, showLists, proposeLists, saveLlmPolicy, checkModels, loadCalls, aiProvider, saveIntegration, testIntegration, refreshCatalogue, addModel, approveLine, rollbackLine, unblockModel, kill, approvePolicy, report, compliancePack, grant, approveGrant, revokeGrant, revokeKey, newKey, auditExport, wlUpload, wlRemove, tuneDraft, tuneBlank, tuneSuggest, tunePreview, tunePropose, tuneDecide, tuneAutoclose, tuneActSuggest, styleUpload, styleSave, styleRemove, styleReset});

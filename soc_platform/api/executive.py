@@ -129,7 +129,12 @@ def _measures(s: Session, registry: Any, vm: Any) -> dict[str, Any]:
 
 def snapshot(s: Session, registry: Any, vm: Any) -> dict[str, Any]:
     """Store today's headline figures (once per UTC day; a second run the same day updates that day's row)."""
-    figures = _measures(s, registry, vm)["figures"]
+    from soc_platform.intelligence.dome_baseline import pillar_figures
+
+    m = _measures(s, registry, vm)
+    # besides the score as reported: each pillar's score and the weights / baseline in force, so the trend can be
+    # recalculated after a re-baseline while this row stays as it was (the archive)
+    figures = {**m["figures"], **pillar_figures(m["dome"])}
     day = utcnow().date().isoformat()
     row = s.execute(select(PostureSnapshot).where(PostureSnapshot.day == day)).scalars().first()
     if row is None:
@@ -140,16 +145,34 @@ def snapshot(s: Session, registry: Any, vm: Any) -> dict[str, Any]:
     return {"day": day, "figures": figures}
 
 
+def _comparable(figures: dict[str, Any], weights: dict[str, int]) -> dict[str, Any]:
+    """A stored day with its Dome Score recalculated under the weights in force (when its pillar scores were kept),
+    so a re-baseline never shows as a jump. The stored row is not changed: the archive keeps it as reported."""
+    from soc_platform.intelligence.dome_baseline import restate
+
+    out = dict(figures)
+    restated = restate(figures, weights)
+    if restated is not None:
+        out["dome_score"] = restated
+    return out
+
+
 def _history(s: Session, since: datetime) -> list[dict[str, Any]]:
+    from soc_platform.intelligence.dome_score import WeightStore
+
+    weights = WeightStore(s).active()
     rows = s.execute(select(PostureSnapshot).where(PostureSnapshot.day >= since.date().isoformat())
                      .order_by(PostureSnapshot.day)).scalars()
-    return [{"day": r.day, **{k: (r.figures or {}).get(k) for k in SNAPSHOT_FIGURES}} for r in rows]
+    return [{"day": r.day, **{k: _comparable(r.figures or {}, weights).get(k) for k in SNAPSHOT_FIGURES}}
+            for r in rows]
 
 
 def _snapshot_on_or_before(s: Session, when: datetime) -> dict[str, Any] | None:
+    from soc_platform.intelligence.dome_score import WeightStore
+
     row = s.execute(select(PostureSnapshot).where(PostureSnapshot.day <= when.date().isoformat())
                     .order_by(PostureSnapshot.day.desc()).limit(1)).scalars().first()
-    return dict(row.figures or {}) if row else None
+    return _comparable(row.figures or {}, WeightStore(s).active()) if row else None
 
 
 # ---------------------------------------------------------------------------------------------- the agenda
@@ -464,7 +487,7 @@ def view(s: Session, registry: Any, vm: Any, *, days: int = 30, tz_offset_minute
         "generated_at": now.isoformat(), "period_days": days, "periods": list(PERIODS),
         "since": since.isoformat(), "tz_offset_minutes": tz_offset_minutes,
         "response_targets_hours": RESPONSE_TARGET_HOURS,
-        "posture": {"score": m["dome"].get("score"), "band": m["dome"].get("band"),
+        "posture": {"score": m["dome"].get("score"), "band": m["dome"].get("band"), "bands": m["dome"].get("bands"),
                     "pillars": [{k: p.get(k) for k in ("key", "name", "score", "detail", "link", "counted")}
                                 for p in m["dome"].get("pillars") or []]},
         "headline": headline,

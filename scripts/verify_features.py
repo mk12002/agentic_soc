@@ -172,8 +172,17 @@ FEATURES: list[tuple[str, str, list[str]]] = [
       "test_llm_integration.py::test_rolling_back_returns_to_the_previous_version_and_never_adopts_the_bad_one_again",
       "test_llm_integration.py::test_a_pinned_feature_and_a_pinned_line_stay_where_they_are",
       "test_llm_integration.py::test_refreshing_again_with_nothing_new_changes_nothing"]),
-    ("Intelligence", "Dome Score: eight pillars computed in code, combined by weights a lead sets (preview, versioned, audited)",
+    ("Intelligence", ("Dome Score: eight pillars computed in code; weights fixed once as a baseline (manual, or suggested "
+                      "by a published formula and reviewed by the AI; one lead fixes, a second lead approves a "
+                      "re-baseline; past scores archived as reported)"),
      ["test_dome_score.py::test_each_pillar_is_the_published_count_of_the_records",
+      "test_dome_baseline.py::test_the_same_facts_and_answers_always_give_the_same_weights_with_their_reasons",
+      "test_dome_baseline.py::test_the_ai_tensions_are_cited_words_and_any_value_or_invented_figure_is_dropped",
+      "test_dome_baseline.py::test_the_model_never_changes_a_weight_or_the_suggestion",
+      "test_dome_baseline.py::test_one_lead_fixes_the_first_baseline_and_the_weights_are_then_locked",
+      "test_dome_baseline.py::test_a_rebaseline_needs_a_reason_and_a_second_lead",
+      "test_dome_baseline.py::test_a_rebaseline_never_rewrites_the_archive_and_the_trend_is_recalculated",
+      "test_dome_baseline.py::test_the_api_runs_the_autonomous_flow_and_people_decide",
       "test_dome_score.py::test_the_score_is_the_weighted_average_of_the_pillar_scores_shown",
       "test_dome_score.py::test_weights_change_how_pillars_count_never_a_pillars_own_figure",
       "test_dome_score.py::test_only_a_person_who_is_a_lead_sets_weights_and_every_change_is_versioned_and_audited",

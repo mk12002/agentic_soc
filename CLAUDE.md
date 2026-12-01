@@ -53,8 +53,13 @@ it, the conventions the code relies on, and the traps that have already cost tim
   - **Vulnerability** - 4 scanners → one finding per host+CVE → priority (CVSS/EPSS/KEV/exposure/criticality) →
     owner → campaign → validated fix; cloud misconfigurations share the lifecycle.
 - **Dome Score**: one posture figure (0-100) from eight pillars computed in code (identity, endpoint, vulnerability
-  exposure, cloud posture, email, response, detection coverage, tool health), combined by weights a lead sets
-  (previewed, versioned, audited). Menu groups follow the CyberDome modules (Dome Agents / Graph / Connect / Comply).
+  exposure, cloud posture, email, response, detection coverage, tool health), combined by weights **fixed once as a
+  baseline** so the score stays comparable: Manual (sliders) or Autonomous (a published formula over the tools, estate,
+  blind spots, case mix and setup answers a lead confirms; the AI drafts the answers, reviews the weights and answers
+  questions - cited words, never a weight). Each weight 5-30, together 100; one lead fixes them, then they are locked;
+  a re-baseline needs a reason and a second lead. Past scores are never rewritten: the trend is recalculated from the
+  stored pillar scores, the archive keeps them as reported. Menu groups follow the CyberDome modules (Dome Agents /
+  Graph / Connect / Comply).
 - An **intelligence layer** correlates across domains: explainable risk per user/host, 13 correlation rules, the
   **attack story** (cross-tool kill-chain reconstruction), optional LLM deep analysis, analyst Q&A, situation brief,
   ATT&CK coverage, shadow IT, drift monitoring, and a report builder (Word/PowerPoint).
@@ -249,7 +254,11 @@ soc_platform/
   domains/incident/service.py
   domains/vulnerability/ service.py, misconfig.py, models.py
   intelligence/          dome_score.py (Dome Score: PILLARS, DEFAULT_WEIGHTS, WeightStore - lead only, audited;
-                         combine() is pure arithmetic over the pillar scores shown), risk.py, correlation.py, story.py, deep_analysis.py, analyst.py, attack_coverage.py, shadow_it.py, drift.py
+                         combine() is pure arithmetic over the pillar scores shown; refuses writes once a baseline
+                         exists), dome_baseline.py (the baseline: facts(), suggest() - the published formula,
+                         _allocate() to whole weights 5-30 adding to 100 - review / answer / draft_profile / impact with
+                         the AI and their deterministic fallbacks, rule_tensions(), BaselineStore: fix_initial, propose,
+                         decide (four-eyes); history(): trend recalculated with restate(), archive as reported), risk.py, correlation.py, story.py, deep_analysis.py, analyst.py, attack_coverage.py, shadow_it.py, drift.py
   llm/gateway.py         LLMGateway, providers, grounding, numeric guardrail, breaker, timeouts, llm_concurrency();
                          enforces the usage policy (refusal -> BudgetExceeded / UserLimitExceeded, gateway.notice)
   llm/usage_policy.py    AI usage policy (budgets, per-person limits, per-feature tier / answer cap / on-off), its
@@ -496,13 +505,19 @@ of comments: short, explaining *why*. Tests read like specifications (`test_<beh
   day; snapshots; the brief cites only the figures; the API),
   `test_dome_score.py` (each pillar is the published count, weighted average of the scores shown, weights never
   change a pillar, validation, lead-only + audited + versioned, a broken pillar left out, preview saves nothing, API),
+  `test_dome_baseline.py` (the formula: whole weights 5-30 adding to 100, same inputs same weights, unfed pillars at the
+  minimum, case mix only with enough cases, published answer points; the AI: tensions cited, values / invented figures
+  / unknown pillars dropped, the model never moves a weight, drafted answers limited to the fixed choices, a plain
+  fallback; people: one lead fixes then locked, autonomous mode recomputes and records the suggestion and the lead's
+  changes, re-baseline needs a reason and a different lead, decided once; the archive never rewritten, the trend and
+  the executive comparison recalculated; the API end to end),
   `test_live_llm.py` / `test_live_public_feeds.py` (opt-in).
 - **Comparing two runs figure-for-figure**: freeze the clock (`frozen_clock` fixture sets `SOC_CLOCK_FREEZE`) - risk
   decays with time, so a slower run otherwise rounds differently.
 - **New behaviour needs a test**; a bug fix needs a regression test that failed before the fix. Don't hard-code
   demo-specific values in new tests - derive from settings/data or run over `ESTATES`.
-- Current counts (keep docs in sync when they change): 1082 platform tests passing on SQLite (Python 3.11; 3.13 last
-  measured in round 39) and 1079 on PostgreSQL (round 40) - 1101 collected; skips: 14 opt-in live tests, the opt-in
+- Current counts (keep docs in sync when they change): 1123 platform tests passing on SQLite (Python 3.11; 3.13 last
+  measured in round 39) and 1120 on PostgreSQL (round 41) - 1142 collected; skips: 14 opt-in live tests, the opt-in
   real Windows install, 3 per-estate repeats of input fuzzing, and database-specific checks (1 on SQLite, 4 on
   PostgreSQL); 204 engine tests, 115/115 features verified with `--browser --engine --live --llm` (round 40); the go-live round's
   offline run: 104/108 (the 4 opt-in live features need `--live --llm`, which calls the real model).
@@ -798,7 +813,12 @@ of comments: short, explaining *why*. Tests read like specifications (`test_<beh
   so a host seen only by any other EDR was an "EDR gap". Ask the manifests (`registry.tools_in_category("edr")`).
 - **The Dome Score's weights only combine pillars.** A pillar's own figure must never depend on a weight, and a new
   pillar needs a published formula, a link to its records and a default weight (`DEFAULT_WEIGHTS`); old weight rows
-  get the default for it (`_full`).
+  get the default for it (`_full`). It also needs a `FEEDS` entry (or none, if the platform measures it itself) and a
+  place in the baseline formula (`dome_baseline.suggest`) - bump `FORMULA_VERSION` when the formula changes.
+- **Dome Score weights are fixed once.** Nothing may write `dome_score_weights` except a baseline
+  (`WeightStore.save(..., _baseline=True)` from `BaselineStore`); the AI only writes words about the weights (a
+  statement proposing a value is dropped). Past snapshots are never edited: anything that compares a past Dome Score
+  with today's recalculates it with `dome_baseline.restate` under the current weights.
 - **The in-house gateway's SDK is named only by a deployment setting** (`SOC_LLM_GATEWAY_SDK`): its module name
   contains the client's abbreviation, and the package is installed only in the client's image (a hashed requirements
   file passed as a build secret, `deploy/Dockerfile`). Tests use `soc_platform/tests/fake_gateway_sdk.py`, shaped

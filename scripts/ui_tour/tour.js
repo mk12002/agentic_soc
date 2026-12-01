@@ -266,7 +266,7 @@ async function visit(page, hash, name, full = true) {
   const shown = await page.$$eval('#main table tbody tr', rs => rs.map(r => r.querySelector('.score').textContent.trim()));
   same('dome score', 'pillar scores', shown.join(','), dome.pillars.map(p => p.score == null ? '–' : p.score).join(','));
   // a weight moved on screen is previewed by the server, and nothing is saved
-  const only = Object.fromEntries(dome.pillars.map(p => [p.key, p.key === 'vulnerability' ? 100 : 0]));
+  const only = Object.fromEntries(dome.pillars.map(p => [p.key, p.key === 'vulnerability' ? 30 : 5]));   // the sliders' 5-30 range
   for (const [key, v] of Object.entries(only)) await page.fill(`#dn-${key}`, String(v));
   await page.waitForFunction(() => /not saved/.test(document.getElementById('dome-preview').textContent), null, {timeout: 15000}).catch(() => {});
   const pv = await call(lead, 'POST', '/api/v1/dome-score/preview', {weights: only});

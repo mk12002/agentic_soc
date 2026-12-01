@@ -1,6 +1,6 @@
 # Test report - CyberDome platform
 
-Date: 2026-11-29 (rounds 15-40; earlier rounds 2026-09-24 to 2026-09-30) · Environment: Windows 11, Python 3.11.9 and 3.13.17, CPU only · Branch: `main`
+Date: 2026-12-01 (rounds 15-41; earlier rounds 2026-09-24 to 2026-09-30) · Environment: Windows 11, Python 3.11.9 and 3.13.17, CPU only · Branch: `main`
 
 This report covers what was tested, on what data, what was found, what was fixed, and what can
 **not** be claimed yet. Accuracy figures below come from synthetic or public data; they are design
@@ -8,7 +8,39 @@ evidence, not a statement of performance in the client's environment. That is me
 the client's own analyst dispositions (PH-T08, NFR-15), which the platform records automatically
 (`/api/v1/metrics/shadow`).
 
-## 0. Round 40 (2026-11-29) - latest results: no outside indicator-reputation service
+## 0. Round 41 (2026-12-01) - latest results: the Dome Score baseline, and smaller console changes
+
+Aim: fix the Dome Score weights once, at the start, so the score stays comparable - rules calculate, the AI analyses
+and challenges, people decide - and make the console changes the owner asked for.
+
+**What changed.** `intelligence/dome_baseline.py` (decision #121): a *Manual* / *Autonomous* toggle on the Dome Score
+screen; the published formula (default weights plus points for known-exploited and internet-exposed hosts,
+misconfigured cloud resources, the case mix when there are 10 cases or more, ATT&CK blind spots and the confirmed
+setup answers; whole weights 5-30 adding to 100); the AI drafts the setup answers, reviews the weights and answers
+questions in cited words only; one lead fixes the first baseline and the weights lock; a re-baseline needs a reason
+and a different lead; the daily snapshot keeps each pillar's score, the trend and the executive comparison are
+recalculated under the current weights and the archive keeps every day as reported. Four new AI features on the AI
+usage screen (`dome.profile_draft`, `dome.weights_review`, `dome.weights_qa`, `dome.rebaseline_impact`). Console: the
+*Needs immediate attention* strip opens collapsed (one or two lines, *Show details*); the AI usage screen's model
+boxes filter as you type and its *Models* card became *Models in use* (prices and *Check these models answer* for the
+models features use - the demo provider's list held 498); the Dome Score tiles on the Overview and the executive view
+carry a weak / fair / strong scale with a marker at the score.
+
+**Checked with the real model.** The whole flow was walked in a browser against the demo endpoint (gpt-4.1-mini):
+drafted answers, suggestion, review, a question, fix, re-baseline proposed, approved by a second lead, archive - no
+console error. 13 model calls measured (LLM_TOKENS_AND_COST section 1). The model's review challenged weights in
+words (for example Detection coverage against the ATT&CK evidence) and never proposed a value.
+
+**Counts.** 1142 collected (40 new in `test_dome_baseline.py`, 1 in `test_llm_usage.py`). SQLite on Python 3.11:
+**1123 passed, 19 skipped, 0 failed** (44 min). PostgreSQL 16: **1120 passed, 22 skipped, 0 failed** (1 h 50 min,
+run alongside the SQLite suite). After the tile change: the executive, Dome Score, baseline and consistency files 103
+passed, 3 skipped. ruff, bandit and the pre-commit scan clean. Feature verification was not re-run in this round (the
+Dome Score feature's test list now includes the baseline tests).
+
+**Not claimed.** The formula's points are expert-set, not learned; the case-mix input needs at least 10 cases. Days
+recorded before this round have no pillar scores, so they appear in the archive but not in the recalculated trend.
+
+## 0a. Round 40 (2026-11-29) - no outside indicator-reputation service
 
 Aim: remove every use of VirusTotal, AbuseIPDB, AlienVault OTX, URLhaus, ThreatFox, MalwareBazaar, GreyNoise and
 Shodan, and keep every workflow working; the dev sign-in no longer asks an analyst for a data scope.
@@ -35,7 +67,7 @@ pip-audit, supply-chain check and the pre-commit scan clean.
 **Not claimed.** The URL model was trained earlier on data that included URLhaus; it was not retrained (the owner
 accepted it as is).
 
-## 0a. Round 39 (2026-11-26): platform capabilities, Needs immediate attention
+## 0b. Round 39 (2026-11-26): platform capabilities, Needs immediate attention
 
 Aim: a missing system library must never again switch a capability off with only a log warning, and a recent
 serious case nobody owns must be visible on the first screen (Overview and the executive view).

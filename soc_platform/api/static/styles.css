@@ -211,6 +211,15 @@ a.status-pill { text-decoration: none; }
 .kpi .value { font-size: 26px; font-weight: 640; letter-spacing: -.02em; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .kpi .foot { font-size: 12px; color: var(--text-3); margin-top: 4px; }
 .kpi.alert .value { color: var(--crit); }
+/* Dome Score tiles: the weak / fair / strong scale with a marker at the score */
+.dome-scale { position: relative; display: flex; height: 6px; margin: 8px 0 4px; }
+.dome-scale span { height: 100%; opacity: .55; }
+.dome-scale .w { background: var(--crit); border-radius: 3px 0 0 3px; }
+.dome-scale .f { background: var(--high); }
+.dome-scale .s { background: var(--low); border-radius: 0 3px 3px 0; }
+.dome-scale i { position: absolute; top: -3px; width: 3px; height: 12px; border-radius: 2px; background: var(--text); transform: translateX(-50%); }
+.dome-scale-l { display: flex; justify-content: space-between; gap: 4px; font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.dome-scale-l .on { color: var(--text); font-weight: 600; }
 
 /* ---------------------------------------------------------------- tables */
 .table-wrap { overflow-x: auto; }
@@ -302,6 +311,10 @@ abbr.cite[data-tip]:hover::after, abbr.cite[data-tip]:focus-visible::after {
 .callout { display: flex; gap: 10px; padding: 12px 14px; border-radius: 8px; background: var(--high-bg); border: 1px solid var(--high-bd);
   color: var(--text); margin: 12px 0; font-size: 13px; }
 .callout.info { background: var(--accent-soft); border-color: transparent; }
+/* the Dome Score baseline's analysis: summary, cited statements and tensions stacked, not side by side */
+.dome-analysis { display: block; }
+.dome-analysis ul { padding-left: 0; }
+.dome-analysis li { margin: 3px 0; overflow-wrap: anywhere; }
 .callout.danger { background: var(--crit-bg); border-color: var(--crit-bd); }
 .prose { color: var(--text); white-space: pre-wrap; line-height: 1.6; overflow-wrap: anywhere; }   /* model text can carry a long URL, hash or path */
 .kv { display: grid; grid-template-columns: 140px 1fr; gap: 6px 12px; font-size: 12.5px; }

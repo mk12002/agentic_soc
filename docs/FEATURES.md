@@ -453,13 +453,52 @@ weight above 0. Strong is 80 and above, fair 60 to 79, weak below 60.
 A pillar with no data (no cloud resources on record, say) is left out and the others share its weight. A pillar
 whose data cannot be read is shown as unavailable and left out, never failing the score.
 
-**Weights are the organisation's choice.** Anyone who sees every domain can move the sliders and see the score the
-server computes with those weights (`POST /api/v1/dome-score/preview`; nothing is saved). A lead
-(`approve_policy`, step-up MFA) saves them for everyone with a reason (`PUT /api/v1/dome-score/weights`): each
-version is kept (`GET /api/v1/dome-score/history`) and the change - pillar by pillar, from and to - is written to the
-audit log. Weights change how much each pillar counts, never a pillar's own figure. The screen shows each pillar's
-weight, its share of the score and the points it contributes, so the headline can be recomputed by hand. The board
-report carries the score and its pillars (report source `dome_score`).
+**The weights are fixed once, at the start, as the baseline** - so the score stays comparable over time
+(`intelligence/dome_baseline.py`). Rules calculate, the AI analyses and challenges, people decide. Until a baseline is
+fixed the defaults apply and the screen offers a toggle:
+
+* **Manual** - a lead sets the eight weights with sliders.
+* **Autonomous** - the platform suggests them. (1) *About the organisation*: a few fixed setup questions (industry,
+  where most systems run, up to three main concerns, regulated data, staff numbers); the AI can draft the answers from
+  a few lines the lead writes (`dome.profile_draft`), the platform drafts what the estate shows, and only the answers
+  the lead confirms count - anything outside the fixed choices is dropped. (2) A **published formula** in code turns
+  the facts into weights: it starts from the default weights and adds points for known-exploited and internet-exposed
+  hosts (vulnerability), seriously misconfigured cloud resources (cloud), the mix of phishing and incident cases in the
+  last 90 days up to the newest case (only with 10 cases or more), ATT&CK blind spots (detection) and fixed points per
+  confirmed answer; a pillar no connected tool feeds gets the minimum; the points are then scaled to whole weights.
+  Every weight lists its reasons with their points and evidence, and the same inputs always give the same weights.
+  (3) The suggestion fills the sliders.
+
+In both modes **each weight is a whole number from 5 to 30 and together they add up to exactly 100**. A lead can ask
+the AI to **review** the weights (`dome.weights_review`): why they are reasonable given the evidence, and the
+*tensions* it sees (a pillar that may count too little or too much). It answers the lead's **questions**
+(`dome.weights_qa`). The AI never writes a weight: every statement must cite the evidence, a statement with a figure
+its evidence does not hold is dropped, and so is any statement that proposes a value ("raise Email to 25"). The code
+flags its own tensions too (a fed pillar at the minimum, phishing-heavy cases with a small Email weight, open
+known-exploited vulnerabilities with a small Vulnerability weight, mostly blind ATT&CK coverage with a small Detection
+weight). Without a model the platform writes the analysis from the figures; the weights are the same either way.
+
+**One lead fixes the first baseline** (`approve_policy`, step-up MFA; `POST /api/v1/dome-score/baseline`, or `PUT
+/api/v1/dome-score/weights` for manual weights). The baseline records the mode, the confirmed answers, the facts, the
+formula version, the suggestion (recomputed by the server, never taken from the request), every change the lead made
+to it, the analysis the lead read and the reason - and the weights are then **locked** (a change answers 409).
+**A re-baseline** is the only way to change them, for something large such as a merger or a move to the cloud: one
+lead proposes it with a required reason (with an impact analysis, `dome.rebaseline_impact`) and **a different lead**
+approves or rejects it (four-eyes, compared case-insensitively); the proposer may withdraw it.
+
+**Past scores are never rewritten.** The daily posture snapshot keeps the score as reported, each pillar's score and
+the baseline in force. The **trend** shows the history recalculated under the current weights (arithmetic over the
+stored pillar scores), so a re-baseline never shows as a jump - the executive view compares against the recalculated
+figure too; the **archive** (collapsed under the trend) shows every day as reported at the time, with the baseline and
+weights then in force. Days recorded before pillar scores were kept appear in the archive only. Anyone who sees every
+domain can still try weights and see the server's score for them (`POST /api/v1/dome-score/preview`; nothing is
+saved). The screen shows each pillar's weight, its share of the score and the points it contributes, so the headline
+can be recomputed by hand. The board report carries the score and its pillars (report source `dome_score`). The Dome Score tiles on the Overview and the executive view show the score on a
+weak / fair / strong scale (below 60 / 60-79 / 80 and above) with a marker at the score, so the figure reads at a glance.
+
+API: `GET /api/v1/dome-score/baseline` (the baseline, every version, a re-baseline waiting, the setup questions),
+`POST .../profile/draft`, `POST .../suggest` (no model), `POST .../review`, `POST .../ask`, `POST .../baseline`, `POST
+.../rebaseline`, `POST .../rebaseline/{id}/approve` and `/reject`, `GET .../history` (versions, trend, archive).
 
 | Dome Score (weights previewed) | Menu collapsed to icons |
 |---|---|

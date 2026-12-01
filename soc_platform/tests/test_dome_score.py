@@ -170,8 +170,13 @@ def test_the_api_shows_the_score_to_all_domain_readers_previews_without_saving_a
     assert c.get("/api/v1/dome-score/history", headers=analyst).json()["versions"] == []     # a preview saves nothing
     assert c.put("/api/v1/dome-score/weights", headers=analyst, json={"weights": only_vuln}).status_code == 403
     assert c.put("/api/v1/dome-score/weights", headers=lead, json={"weights": {"identity": 500}}).status_code == 400
-    saved_r = c.put("/api/v1/dome-score/weights", headers=lead, json={"weights": only_vuln, "note": "patching first"})
-    assert saved_r.status_code == 200 and saved_r.json()["score"] == 75
+    # saving by hand fixes the first baseline (manual): every pillar 5-30, together 100
+    assert c.put("/api/v1/dome-score/weights", headers=lead, json={"weights": only_vuln}).status_code == 400
+    vuln_first = {**D.DEFAULT_WEIGHTS, "vulnerability": 30, "identity": 15, "endpoint": 10}
+    saved_r = c.put("/api/v1/dome-score/weights", headers=lead, json={"weights": vuln_first, "note": "patching first"})
+    assert saved_r.status_code == 200 and saved_r.json()["locked"] and saved_r.json()["baseline"]["mode"] == "manual"
     after = c.get("/api/v1/dome-score", headers=analyst).json()
-    assert after["weights"] == only_vuln and after["weights_version"]["note"] == "patching first"
+    assert after["weights"] == vuln_first and "patching first" in after["weights_version"]["note"]
     assert c.get("/api/v1/dome-score/history", headers=analyst).json()["versions"][0]["set_by"] == "lena"
+    again = c.put("/api/v1/dome-score/weights", headers=lead, json={"weights": D.DEFAULT_WEIGHTS})
+    assert again.status_code == 409 and "re-baseline" in again.json()["detail"]      # fixed: locked

@@ -3056,14 +3056,211 @@ def dome_score_preview(body: DomePreviewBody, _: Principal = Depends(need(Perm.R
 @app.put("/api/v1/dome-score/weights")
 def dome_score_set(body: DomeWeightsBody, p: Principal = Depends(need(Perm.APPROVE_POLICY, "*")),
                    s: Session = Depends(db_session, scope="function")):
-    """Set how much each pillar counts (a lead; versioned and audited; in force at once)."""
-    from soc_platform.intelligence.dome_score import WeightStore, dome_score
+    """Fix the weights by hand (a lead): the first baseline in manual mode. Once fixed they are locked (409) - a
+    re-baseline changes them."""
+    from soc_platform.intelligence.dome_baseline import BaselineStore, facts
+    from soc_platform.intelligence.dome_score import dome_score
 
     try:
-        WeightStore(s).save(body.weights, p, body.note)
+        BaselineStore(s).fix_initial(p, mode="manual", weights=body.weights, profile={}, note=body.note,
+                                     f=facts(s, registry()))
+    except Exception as exc:
+        raise _dome_err(exc) from exc
+    return dome_score(s, registry())
+
+
+# --- the baseline: rules calculate, the AI analyses and challenges, people decide (intelligence/dome_baseline.py)
+class DomeProfileBody(BaseModel):
+    description: str = Field(default="", max_length=2000)
+
+
+class DomeSuggestBody(BaseModel):
+    profile: dict[str, Any] = Field(default_factory=dict, max_length=16)
+
+
+class DomeWeighedBody(BaseModel):
+    mode: str = Field(max_length=16)
+    weights: dict[str, int] = Field(max_length=32)
+    profile: dict[str, Any] = Field(default_factory=dict, max_length=16)
+
+
+class DomeAskBody(DomeWeighedBody):
+    question: str = Field(min_length=1, max_length=1000)
+
+
+class DomeFixBody(DomeWeighedBody):
+    note: str = Field(default="", max_length=2000)
+    review_id: str | None = Field(default=None, max_length=32)
+
+
+class DomeDecideBody(BaseModel):
+    note: str = Field(default="", max_length=2000)
+
+
+def _dome_err(exc: Exception) -> HTTPException:
+    from soc_platform.intelligence.dome_baseline import BaselineConflict
+
+    return HTTPException(409, str(exc)) if isinstance(exc, BaselineConflict) else _err(exc)
+
+
+def _dome_inputs(s: Session, body: DomeWeighedBody) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """Checked profile, the facts and the formula's suggestion for these weights (ValueError when invalid)."""
+    from soc_platform.intelligence.dome_baseline import MODES, clean_profile, facts, suggest, validate
+
+    if body.mode not in MODES:
+        raise ValueError(f"mode: one of {', '.join(MODES)}")
+    problems = validate(body.weights)
+    if problems:
+        raise ValueError("; ".join(problems))
+    prof = clean_profile(body.profile)
+    f = facts(s, registry())
+    return prof, f, suggest(f, prof)
+
+
+@app.get("/api/v1/dome-score/baseline")
+def dome_baseline_get(_: Principal = Depends(need(Perm.READ, "*")), s: Session = Depends(db_session, scope="function")):
+    """The baseline in force (or none yet), every version, the re-baseline waiting for a decision and the setup
+    questions."""
+    from soc_platform.intelligence.dome_baseline import MAX_WEIGHT, MIN_WEIGHT, MODES, PROFILE, TOTAL, BaselineStore
+
+    st = BaselineStore(s)
+    return {"baseline": st.current(), "versions": st.versions(), "proposal": st.open_proposal(),
+            "proposals": st.proposals(), "modes": list(MODES),
+            "limits": {"min": MIN_WEIGHT, "max": MAX_WEIGHT, "total": TOTAL},
+            "questions": {k: {"question": q, "choices": list(c), "multi": m} for k, (q, c, m) in PROFILE.items()}}
+
+
+@app.post("/api/v1/dome-score/profile/draft")
+def dome_profile_draft(body: DomeProfileBody, p: Principal = Depends(need(Perm.APPROVE_POLICY, "*")),
+                       s: Session = Depends(db_session, scope="function")):
+    """Setup answers drafted for the lead to confirm (by the model from the lead's words, else from the estate).
+    Nothing is saved and nothing counts until the lead confirms the answers."""
+    from soc_platform.intelligence.dome_baseline import draft_profile, facts
+
+    f = facts(s, registry())
+    s.commit()                                     # no write lock held while the model writes
+    gw = llm(s, p)
+    return _with_notice(draft_profile(gw, body.description, f), gw)
+
+
+@app.post("/api/v1/dome-score/suggest")
+def dome_suggest(body: DomeSuggestBody, _: Principal = Depends(need(Perm.READ, "*")),
+                 s: Session = Depends(db_session, scope="function")):
+    """The formula's weights for the confirmed setup answers, with every reason and the facts it read. Saves nothing;
+    no model."""
+    from soc_platform.intelligence.dome_baseline import clean_profile, facts, suggest
+
+    try:
+        prof = clean_profile(body.profile)
     except Exception as exc:
         raise _err(exc) from exc
-    return dome_score(s, registry())
+    f = facts(s, registry())
+    return {**suggest(f, prof), "facts": f["evidence"], "profile": prof}
+
+
+@app.post("/api/v1/dome-score/review")
+def dome_review(body: DomeWeighedBody, p: Principal = Depends(need(Perm.APPROVE_POLICY, "*")),
+                s: Session = Depends(db_session, scope="function")):
+    """The analysis of a set of weights: the AI's review (cited, no figure of its own, never a value) and the code's
+    own checks. Changes no weight."""
+    from soc_platform.intelligence.dome_baseline import BaselineStore, review
+
+    try:
+        _, f, sug = _dome_inputs(s, body)
+    except Exception as exc:
+        raise _err(exc) from exc
+    s.commit()                                     # no write lock held while the model writes
+    gw = llm(s, p)
+    out = review(gw, body.weights, f, sug, body.mode)
+    out["id"] = BaselineStore(s).record_analysis("review", p, out, weights=body.weights)
+    return _with_notice(out, gw)
+
+
+@app.post("/api/v1/dome-score/ask")
+def dome_ask(body: DomeAskBody, p: Principal = Depends(need(Perm.APPROVE_POLICY, "*")),
+             s: Session = Depends(db_session, scope="function")):
+    """A lead's question about the weights, answered only from the evidence."""
+    from soc_platform.intelligence.dome_baseline import BaselineStore, answer
+
+    try:
+        _, f, sug = _dome_inputs(s, body)
+    except Exception as exc:
+        raise _err(exc) from exc
+    s.commit()                                     # no write lock held while the model writes
+    gw = llm(s, p)
+    out = answer(gw, body.question, body.weights, f, sug, body.mode)
+    out["id"] = BaselineStore(s).record_analysis("qa", p, out, weights=body.weights, question=body.question)
+    return _with_notice(out, gw)
+
+
+@app.post("/api/v1/dome-score/baseline")
+def dome_baseline_fix(body: DomeFixBody, p: Principal = Depends(need(Perm.APPROVE_POLICY, "*")),
+                      s: Session = Depends(db_session, scope="function")):
+    """Fix the first baseline (one lead): the weights are then locked. Autonomous mode records the formula's
+    suggestion (recomputed here, never taken from the request) and every change the lead made to it."""
+    from soc_platform.intelligence.dome_baseline import BaselineStore, facts
+    from soc_platform.intelligence.dome_score import dome_score
+
+    try:
+        base = BaselineStore(s).fix_initial(p, mode=body.mode, weights=body.weights, profile=body.profile,
+                                            note=body.note, f=facts(s, registry()), analysis_id=body.review_id)
+    except Exception as exc:
+        raise _dome_err(exc) from exc
+    return {"baseline": base, "score": dome_score(s, registry())}
+
+
+@app.post("/api/v1/dome-score/rebaseline")
+def dome_rebaseline_propose(body: DomeFixBody, p: Principal = Depends(need(Perm.APPROVE_POLICY, "*")),
+                            s: Session = Depends(db_session, scope="function")):
+    """Propose a re-baseline (a reason is required); a different lead decides. Comes with the impact analysis."""
+    from soc_platform.intelligence.dome_baseline import BaselineConflict, BaselineStore, impact
+
+    st = BaselineStore(s)
+    gw = None
+    try:
+        prof, f, _ = _dome_inputs(s, body)
+        cur = st.current()
+        if cur is None:
+            raise BaselineConflict("the weights are not fixed yet - fix the first baseline instead")
+        if st.open_proposal() is not None:
+            raise BaselineConflict("a re-baseline is already waiting for a decision")
+        if not body.note.strip():
+            raise ValueError("a re-baseline needs a reason")
+        if cur["weights"] == body.weights:
+            raise ValueError("these are the weights already in force")
+        s.commit()                                 # no write lock held while the model writes
+        gw = llm(s, p)
+        imp = impact(gw, s, cur["weights"], body.weights, f)
+        out = st.propose(p, mode=body.mode, weights=body.weights, profile=prof, note=body.note, f=f, impact=imp)
+    except Exception as exc:
+        raise _dome_err(exc) from exc
+    return _with_notice(out, gw)
+
+
+@app.post("/api/v1/dome-score/rebaseline/{pid}/approve")
+def dome_rebaseline_approve(pid: str, body: DomeDecideBody | None = None,
+                            p: Principal = Depends(need(Perm.APPROVE_POLICY, "*")),
+                            s: Session = Depends(db_session, scope="function")):
+    """A second lead approves: a new baseline version is in force; past scores stay archived as reported."""
+    from soc_platform.intelligence.dome_baseline import BaselineStore
+
+    try:
+        return BaselineStore(s).decide(p, pid, approve=True, note=body.note if body else "")
+    except Exception as exc:
+        raise _dome_err(exc) from exc
+
+
+@app.post("/api/v1/dome-score/rebaseline/{pid}/reject")
+def dome_rebaseline_reject(pid: str, body: DomeDecideBody | None = None,
+                           p: Principal = Depends(need(Perm.APPROVE_POLICY, "*")),
+                           s: Session = Depends(db_session, scope="function")):
+    """Any lead, the proposer included, may reject (withdraw) a re-baseline."""
+    from soc_platform.intelligence.dome_baseline import BaselineStore
+
+    try:
+        return BaselineStore(s).decide(p, pid, approve=False, note=body.note if body else "")
+    except Exception as exc:
+        raise _dome_err(exc) from exc
 
 
 @app.get("/api/v1/executive")
@@ -3103,9 +3300,11 @@ def executive_brief(days: int = Query(30), tz_offset_minutes: int = Query(0),
 
 @app.get("/api/v1/dome-score/history")
 def dome_score_history(_: Principal = Depends(need(Perm.READ, "*")), s: Session = Depends(db_session, scope="function")):
+    from soc_platform.intelligence.dome_baseline import history
     from soc_platform.intelligence.dome_score import DEFAULT_WEIGHTS, WeightStore
 
-    return {"versions": WeightStore(s).history(), "default_weights": dict(DEFAULT_WEIGHTS)}
+    # versions: every change of weights; trend: the score recalculated under today's weights; archive: as reported
+    return {"versions": WeightStore(s).history(), "default_weights": dict(DEFAULT_WEIGHTS), **history(s)}
 
 
 @app.get("/api/v1/dashboard/shadow-it")
