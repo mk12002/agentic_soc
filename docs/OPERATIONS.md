@@ -402,8 +402,8 @@ platform. The monthly board pack and the CISO weekly brief include the scorecard
   pipeline's write-once retention (SIEM / Log Analytics): someone able to rewrite the whole audit table and every
   hash still cannot match heads already shipped. Verify with `python -m soc_platform audit verify --anchor SEQ:HASH`.
 * Integrations screen - connector state (healthy / stale / error / misconfigured), freshness per stream against
-  its expected cadence, reconciliation, job runs, and the **Platform capabilities** card (`GET
-  /api/v1/admin/capabilities`, any signed-in reader): platform capabilities - QR decoding, attachment fuzzy hashing, the phishing ML engine (its libraries and its trained models), the engine's YARA rules - each `ok`, `off` (by a setting), `not_installed` (an option this install left out) or `broken` (installed but cannot load: a missing system library such as libzbar or OpenMP, models left as Git LFS pointers, or the engine required by `SOC_PHISHING_ENGINE=1` and missing), with the error, what analysis loses and the fix.
+  its expected cadence, reconciliation, job runs, and, when a capability is broken, the **Platform capabilities** card (`GET
+  /api/v1/admin/capabilities`, any signed-in reader, lists every state): platform capabilities - QR decoding, attachment fuzzy hashing, the phishing ML engine (its libraries and its trained models), the engine's YARA rules - each `ok`, `off` (by a setting), `not_installed` (an option this install left out) or `broken` (installed but cannot load: a missing system library such as libzbar or OpenMP, models left as Git LFS pointers, or the engine required by `SOC_PHISHING_ENGINE=1` and missing), with the error, what analysis loses and the fix.
   A broken capability also shows as a red pill in the console's top bar on every screen (linking to Integrations),
   one `capability.broken` log line per capability at start-up, a warning in `config check` (so `install.ps1` and
   `cyberdome.ps1 check` print it), and a high *platform capability* finding raised by the hourly self-check job per

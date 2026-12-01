@@ -652,7 +652,8 @@ def build_report(session: Session, registry: Any, spec: dict, out_dir: str | Pat
         del b["_section"]
     writers = {s["narrative"]["source"] for s in built}
     meta = {"at": f"{utcnow():%Y-%m-%d %H:%M}",
-            "writer": ("LLM (" + (llm.provider.name if llm else "") + "), grounded on computed facts") if "llm" in writers else "deterministic templates"}
+            # the provider's name is configuration, not something a report reader needs
+            "writer": "the approved AI model, grounded on computed facts" if "llm" in writers else "deterministic templates"}
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     slug = re.sub(r"[^a-z0-9]+", "_", spec["title"].lower()).strip("_")[:40] or "report"

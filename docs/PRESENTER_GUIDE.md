@@ -149,7 +149,7 @@ Checklist (10 minutes before):
 - [ ] Intelligence → *Re-correlate* once; the situation brief is populated.
 - [ ] Open the phishing case *"Action required: your password expires today"* and its **Attack story** once
       (warms the cache).
-- [ ] If showing the LLM: Reports page callout says *"Narrative is written by the approved LLM (azure_foundry)"*.
+- [ ] If showing the LLM: Reports page callout says *"Narrative is written by the approved AI model"*.
       Run one deep analysis beforehand; it is cached for the demo.
 - [ ] Browser zoom 100 %, window at least 1280 px wide. Light theme for projectors.
 - [ ] Have a second browser profile ready as **Analyst** (for the four-eyes demo) and one as **Auditor**.
@@ -353,7 +353,7 @@ isn't in its figures - is removed."
 **Point at:**
 - "planned by the LLM (catalogue sources only)".
 - Each section's "Figures (F1…)" list next to the narrative.
-- "Narrative: LLM (azure_foundry), grounded on computed facts".
+- "Narrative: the approved AI model, grounded on computed facts".
 - *Save as template*.
 **Justify:**
 - Reports are limited to the reader's data scope: a vulnerability-only analyst gets only vulnerability sections,
@@ -807,7 +807,7 @@ added a guardrail that removes any sentence stating a figure that isn't in its e
 | Where is data stored? | PostgreSQL for records, and - with `SOC_BLOB_STORE=database` - for the encrypted reported e-mails and reports too (otherwise a volume). See OPERATIONS.md. |
 | Is data encrypted? | Raw payloads, emails, reports and evidence packs are encrypted at rest (Fernet, rotation). TLS in transit. Database encryption is per the hosting platform. |
 | How do I see what needs action right now? | The red **Needs immediate attention** strip at the top of the Overview (and of the CISO's executive view): recent critical cases, and high ones with an urgency signal - a deception tripwire, a risky sign-in with its country, privileged access after compromise indicators - that nobody has taken, one item per attack story, each with its reasons and response target. Fixed rules decide it, never the AI; *Take it* assigns the case and it leaves the strip. |
-| Will we know if part of the analysis is not running? | Yes. A library that cannot load (for example the QR decoder's system library) shows as a red pill in the top bar of every screen, on Integrations -> Platform capabilities with the fix, on `/health`, in `config check`, and as a high finding sent to Teams / Slack. |
+| Will we know if part of the analysis is not running? | Yes. A library that cannot load (for example the QR decoder's system library) shows as a red pill in the top bar of every screen, on Integrations (a *Platform capabilities* card that appears only then) with the fix, on `/health`, in `config check`, and as a high finding sent to Teams / Slack. |
 | Where does it run? | On the client's Windows Server hosts (agreed): Python 3.13, installed from a hash-pinned lock by `deploy\windows\install.ps1`, running as a scheduled task under LOCAL SERVICE behind IIS; PostgreSQL 16 on the host or managed. No Docker, no Linux needed; container images exist as an alternative. Costs: about $354 a month with 1-year commitments / $482 on demand for two Windows hosts and a Multi-AZ PostgreSQL database on AWS; the organisation's own AWS calculator estimate is $548.75, with an older database class and without disks, load balancer, logs and secrets (INFRASTRUCTURE_AND_COSTS.md 10.1). |
 | How long is data kept? | Configurable: raw 180 days, LLM logs 180 days, access log 400 days. Open cases are on legal hold. The audit log is never pruned by the platform. |
 | Can we prove to an auditor what happened? | Yes: the hash-chained audit log (verify endpoint), the audit export, and the compliance evidence pack with control tests. |

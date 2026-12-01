@@ -232,7 +232,7 @@ and a unified cross-tool timeline.
   hourly / daily limits (overrides per role and per person; 0 = no model text), and per feature the **model by name**
   (gpt-4.1-nano, gpt-4.1-mini or gpt-4.1 by default; `SOC_LLM_MODELS` adds more as they are deployed), the longest
   answer and on/off - versioned and audited, in force for the next call. Each model box filters the provider's list as you
-  type. *Models in use* holds the price of each model a feature uses, and *Check these models answer* sends each a tiny
+  type. *Models in use* lists each model a feature uses with its price; prices are optional (*Track costs - enter prices*, collapsed) and only feed the cost figures - a model without one shows *no price set*, never $0 - and *Check these models answer* sends each a tiny
   request and shows which ones the endpoint serves. The screen shows use and cost per feature and per
   person, each model's price, how often answers were usable and how many statements the evidence check removed, and
   advises a smaller or larger model per feature from those figures. Over a limit the platform answers without the
@@ -618,7 +618,7 @@ sanctioned-service lists. One misconfigured tool is isolated with the reason; th
   compared; every stored reference is resolved; nothing that must be unique is duplicated; the audit chain is
   verified. Runs hourly (a failure raises a *platform integrity* finding, which resolves itself once consistent),
   on demand at `GET /api/v1/admin/self-check`, and as a card on the Integrations screen.
-* **Platform capabilities** - the Integrations screen's card says what this server can actually do: platform capabilities - QR decoding, attachment fuzzy hashing, the phishing ML engine (its libraries and its trained models), the engine's YARA rules - each `ok`, `off` (by a setting), `not_installed` (an option this install left out) or `broken` (installed but cannot load: a missing system library such as libzbar or OpenMP, models left as Git LFS pointers, or the engine required by `SOC_PHISHING_ENGINE=1` and missing).
+* **Platform capabilities** - the API (`/api/v1/admin/capabilities`, `/health`) says what this server can actually do; the Integrations screen shows a card only when a capability is broken: platform capabilities - QR decoding, attachment fuzzy hashing, the phishing ML engine (its libraries and its trained models), the engine's YARA rules - each `ok`, `off` (by a setting), `not_installed` (an option this install left out) or `broken` (installed but cannot load: a missing system library such as libzbar or OpenMP, models left as Git LFS pointers, or the engine required by `SOC_PHISHING_ENGINE=1` and missing). Screens and reports say "the approved AI model" and never name the provider; only the administrator's AI usage settings do.
   A broken one shows the library error, what analysis loses (for example "QR codes in reported e-mails are not
   decoded") and the fix (for example "install libzbar0 and restart"); it also appears as a red pill in the top bar of
   every screen, on `/health` (signed in), in `config check`, as a Prometheus gauge and alert, and as a high finding

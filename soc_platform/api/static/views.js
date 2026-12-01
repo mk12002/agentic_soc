@@ -769,14 +769,16 @@ async function ShadowIt() {
 const CAP_STATE = {ok: ['ok', 'Working'], off: ['info', 'Off by setting'], not_installed: ['info', 'Not installed'], broken: ['high', 'Cannot run']};
 function capabilitiesCard(c) {
   // what this server can actually do: a library that cannot load used to show only as a warning in the server log
+  // shown only when something is broken (the top-bar pill, /health and a finding say so too); nothing when all is well
   if (!c) return '';
   const bad = c.capabilities.filter(x => x.state === 'broken');
-  const rows = c.capabilities.map(x => `<div class="list-row"><span class="grow"><b>${esc(x.label)}</b>
+  if (!bad.length) return '';
+  const rows = bad.map(x => `<div class="list-row"><span class="grow"><b>${esc(x.label)}</b>
       ${x.state === 'ok' ? '' : `<div class="t-sub">${esc(x.detail)}</div>`}
       ${x.state === 'broken' ? `<div class="t-sub">Impact: ${esc(x.impact)}</div><div class="t-sub"><b>Fix:</b> ${esc(x.fix)}</div>` : ''}</span>
       ${status(CAP_STATE[x.state][0], CAP_STATE[x.state][1])}</div>`).join('');
-  return `<div class="mb">${card('Platform capabilities', (bad.length ? `<div class="callout danger mb"><div><b>${bad.length} capabilit${bad.length === 1 ? 'y' : 'ies'} cannot run on ${esc(c.host)}</b> - analysis continues without ${bad.length === 1 ? 'it' : 'them'}; the fix is below.</div></div>` : '') + rows,
-    {sub: `optional libraries on ${esc(c.host)}: working, off by a setting, not installed, or installed but unable to load`})}</div>`;
+  return `<div class="mb">${card('Platform capabilities', `<div class="callout danger mb"><div><b>${bad.length} capabilit${bad.length === 1 ? 'y' : 'ies'} cannot run on this server</b> - analysis continues without ${bad.length === 1 ? 'it' : 'them'}; the fix is below.</div></div>` + rows,
+    {sub: 'optional analysis libraries that are installed but unable to load'})}</div>`;
 }
 const STAGE_HELP = {fake: 'Sample data, no credentials', record: 'Live reads; responses saved (sanitised) as test fixtures; no actions',
   read: 'Live reads; recommendations appear as manual steps', recommend: 'Actions offered; a person approves every one (never above L2)',
@@ -1061,10 +1063,12 @@ async function AiUsage() {
   window.__llmpol = pol; window.__aiint = I;
   const edit = can('manage_access'), P = pol.policy, b = u.budget;
   const bar = (used, cap) => cap ? `${meter(Math.min(100, 100 * used / cap))}<div class="small muted">${tok(used)} of ${tok(cap)} tokens (${Math.round(100 * used / cap)} %)</div>` : `<div class="small muted">${tok(used)} tokens · no cap</div>`;
+  // prices are optional: they only feed the cost figures, so a model without one shows "no price set", never $0
+  const priced = n => { const p = (P.prices || {})[n] || {}; return +p.input > 0 || +p.output > 0; };
   const wf = f => { const r = (P.workflows || {})[f.workflow] || {};
     return `<tr><td><div class="t-title mono small">${esc(f.workflow)}</div><div class="t-sub">${esc(f.description)} · ${esc(f.triggered_by === 'person' ? 'asked by a person' : 'scheduled')}</div></td>
       <td class="num small">${nf(f.calls)}${f.refused ? `<div class="t-sub">${nf(f.refused)} refused by limits</div>` : ''}${f.failed ? `<div class="t-sub" style="color:var(--high)">${nf(f.failed)} not answered (endpoint down / slow)</div>` : ''}</td><td class="num small">${tok(f.mean_in)} / ${tok(f.mean_out)}</td>
-      <td class="num small">${usd(f.cost)}${f.alternative ? `<div class="t-sub">${usd(f.cost_on_alternative)} on ${esc(f.alternative)}</div>` : ''}</td>
+      <td class="num small">${priced(f.model) ? `${usd(f.cost)}${f.alternative ? `<div class="t-sub">${usd(f.cost_on_alternative)} on ${esc(f.alternative)}</div>` : ''}` : '–<div class="t-sub">no price set</div>'}</td>
       <td class="num small">${f.usable_rate == null ? '–' : pct(f.usable_rate)}${f.claims_dropped_rate == null ? '' : `<div class="t-sub">${pct(f.claims_dropped_rate)} statements dropped</div>`}</td>
       <td class="num small">${f.p95_ms == null ? '–' : (f.p95_ms / 1000).toFixed(1) + ' s'}</td>
       <td>${status(ADV_K[f.advice] || 'info', cap(f.advice))}<div class="t-sub">${esc(f.why)}</div></td>
@@ -1089,7 +1093,8 @@ async function AiUsage() {
     `<div class="grid g-3">
       ${card('This month', bar(b.month_used, b.monthly_tokens), {sub: 'platform cap'})}
       ${card('Today', bar(b.today_used, b.daily_tokens), {sub: 'resets at midnight UTC'})}
-      ${kpi('Cost, last 30 days', usd(u.cost_total), 'at the prices set below')}
+      ${kpi('Cost, last 30 days', inUse.some(priced) ? usd(u.cost_total) : '–', inUse.every(priced) ? 'at the prices set below'
+        : inUse.some(priced) ? `models without a price are not counted (${inUse.filter(n => !priced(n)).length})` : 'not tracked - prices are optional (Models in use)')}
     </div>
     <datalist id="ai-models">${pol.models.map(m => `<option value="${esc(m.name)}"></option>`).join('')}</datalist>
     <div class="mt">${aiIntegrationCard(I, edit)}</div>
@@ -1110,11 +1115,15 @@ async function AiUsage() {
         <textarea id="lusers" rows="4" class="mono" style="width:100%"${edit ? '' : ' readonly'}>${esc(userOver)}</textarea>`, {sub: 'tokens; a role overrides everyone'})}
     </div>
     <div class="mt">
-      ${card('Models in use', `<div class="small muted" style="margin-bottom:6px">Prices are USD per million tokens and only drive the cost figures.</div>
-        ${table(['Model', {h: '$ in / M', num: 1}, {h: '$ out / M', num: 1}, 'Answers?'], inUse.map((n, i) => { const pr = (P.prices || {})[n] || {input: 0, output: 0};
-          return `<tr><td class="mono small">${esc(n)}</td><td class="num">${lim('mpi-' + i, pr.input, '', n + ' input price')}</td><td class="num">${lim('mpo-' + i, pr.output, '', n + ' output price')}</td>
+      ${card('Models in use', `${table(['Model', 'Price (USD per million tokens, in / out)', 'Answers?'], inUse.map((n, i) => { const pr = (P.prices || {})[n] || {};
+          return `<tr><td class="mono small">${esc(n)}</td><td class="small">${priced(n) ? `$${esc(String(pr.input ?? 0))} / $${esc(String(pr.output ?? 0))}` : '<span class="muted">not set (optional)</span>'}</td>
             <td class="small" id="mchk-${i}">–</td></tr>`; }), {flush: true, empty: 'No model in use.'})}
-        ${edit && inUse.length ? `<div class="mt">${btn('Check these models answer', 'checkModels', [], 'sm')}</div>` : ''}`, {sub: 'a feature set to a model your endpoint does not serve falls back to the platform\'s own text'})}
+        ${edit && inUse.length ? `<div class="mt">${btn('Check these models answer', 'checkModels', [], 'sm')}</div>` : ''}
+        ${inUse.length ? `<details class="mt"${edit ? '' : ' hidden'}><summary class="small">Track costs - enter prices (optional)</summary>
+          <div class="small muted" style="margin:6px 0">Only for the cost figures and budgets on this page; answers never depend on them. Enter your contract rate, or leave 0 for "not tracked". Saved with <b>Save limits and model choices</b>.</div>
+          ${table(['Model', {h: '$ in / M', num: 1}, {h: '$ out / M', num: 1}], inUse.map((n, i) => { const pr = (P.prices || {})[n] || {input: 0, output: 0};
+            return `<tr><td class="mono small">${esc(n)}</td><td class="num">${lim('mpi-' + i, pr.input, '', n + ' input price')}</td><td class="num">${lim('mpo-' + i, pr.output, '', n + ' output price')}</td></tr>`; }), {flush: true})}</details>` : ''}`,
+        {sub: 'a feature set to a model your endpoint does not serve falls back to the platform\'s own text'})}
     </div>
     ${edit ? `<div class="form-row mt"><input class="input" id="lp-note" aria-label="Why" placeholder="Why (kept in the history and the audit log)">${btn('Save limits and model choices', 'saveLlmPolicy', [], 'primary')}</div><div id="lpout"></div>` : `<div class="small muted mt">Only an administrator changes these.</div>`}
     <div class="grid g-2e mt">
@@ -1186,7 +1195,7 @@ async function Reports() {
   window.__rcases = cases.filter(c => c.status !== 'closed' && ['critical', 'high'].includes(c.severity));
   const kinds = [['daily_exposure', 'Daily exposure report', 'Word · VM-F13', 'vulnerability'], ['weekly_vm', 'Weekly vulnerability report', 'Word · VM-F13', 'vulnerability'],
     ['weekly_mgmt', 'Management deck', 'PowerPoint · all domains', '*']];
-  const writer = llmSt.configured ? `Narrative is written by the approved LLM (${esc(llmSt.provider)}) from computed figures; every sentence must cite a figure or it is removed.`
+  const writer = llmSt.configured ? `Narrative is written by the approved AI model from computed figures; every sentence must cite a figure or it is removed.`
     : 'No LLM is configured, so narrative uses deterministic templates. Configure an approved LLM endpoint for richer prose; the figures are identical either way.';
   const tcard = t => card(esc(t.title), `<p class="small muted" style="margin-top:0">${esc(t.description || '')}</p>
       <div class="small" style="margin-bottom:10px"><span class="tag">${t.format === 'pptx' ? 'PowerPoint' : 'Word'}</span><span class="tag">${esc(t.audience)}</span><span class="tag">last ${esc(t.days)} day(s)</span><span class="tag">${t.sections.length} section(s)</span></div>
@@ -1740,7 +1749,7 @@ async function Story(id) {
   const da = st.deep_analysis;
   const deepPanel = !llmSt.configured
     ? `<div class="callout info"><span>No LLM is configured, so the deep analysis is unavailable. The story above is complete and deterministic: every step, gap and explanation is computed from stored records. To enable a deep analysis, set an approved endpoint (<code>SOC_LLM_PROVIDER</code>); internal identities are pseudonymised before any call.</span></div>`
-    : `<div id="deep">${da ? deepHtml(da, evById) : `<p class="small muted" style="margin-top:0">A principal-responder review of this story by <b>${esc(llmSt.provider)}</b>. Only the evidence above is sent (internal identities pseudonymised); every statement must cite it or it is removed.</p>`}</div>
+    : `<div id="deep">${da ? deepHtml(da, evById) : `<p class="small muted" style="margin-top:0">A principal-responder review of this story by the approved AI model. Only the evidence above is sent (internal identities pseudonymised); every statement must cite it or it is removed.</p>`}</div>
        ${can('investigate') ? `<div class="inline mt">${btn(da ? 'Re-run deep analysis' : 'Run deep analysis', 'runDeep', [id, !!da], 'primary', 'intel')}</div>` : ''}`;
   setMainG(__g, `<div class="page-head"><div>
       <div class="inline" style="margin-bottom:8px"><a href="#/cases/${encodeURIComponent(id)}" class="small" aria-label="Back to the case" title="Back to the case">${icon('back')}</a><span class="verdict ${esc(a.verdict)}">${esc(a.label)}</span>
@@ -1771,7 +1780,7 @@ function deepHtml(d, evById) {
   const cite = ids => (ids || []).map(r => { const tip = evById[r] ? `${evById[r].tool} · ${evById[r].title}` : r;
     return `<abbr class="cite" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(r + ': ' + tip)}">${esc(r)}</abbr>`; }).join(' ');
   return `${d.disagreement ? `<div class="callout danger">${esc(d.disagreement)}</div>` : ''}
-    <div class="inline" style="margin-bottom:8px">${chip(d.confidence === 'high' ? 'critical' : d.confidence === 'medium' ? 'medium' : 'info', 'plain')}<span class="small">model confidence <b>${esc(d.confidence)}</b> · ${esc(d.provider)} ${esc(d.model || '')} · ${esc(dt(d.generated_at))}${d.cached ? ' · cached' : ''}</span>
+    <div class="inline" style="margin-bottom:8px">${chip(d.confidence === 'high' ? 'critical' : d.confidence === 'medium' ? 'medium' : 'info', 'plain')}<span class="small">model confidence <b>${esc(d.confidence)}</b>${d.model ? ' · ' + esc(d.model) : ''} ·${esc(dt(d.generated_at))}${d.cached ? ' · cached' : ''}</span>
       ${d.dropped_statements ? `<span class="small" style="color:var(--high)">${d.dropped_statements} unsupported statement(s) removed</span>` : '<span class="small muted">every statement cited</span>'}</div>
     <div class="prose">${esc(d.assessment)}</div>
     ${d.attacker_objective ? `<p class="small"><b>Likely objective:</b> ${esc(d.attacker_objective.text)} ${cite(d.attacker_objective.evidence_ids)}</p>` : ''}

@@ -278,7 +278,7 @@ After `demo`:
 2. Overview loads with no error toast. *Awaiting approval* equals the Approvals badge.
 3. Open the case *"Reported: Action required: your password expires today"*, then **Attack story**. It shows
    *Confirmed compromise*.
-4. If showing the LLM: Reports shows *"Narrative is written by the approved LLM (azure_foundry)"*. Run one **Deep
+4. If showing the LLM: Reports shows *"Narrative is written by the approved AI model"*. Run one **Deep
    analysis** so it is cached.
 
 ---
@@ -475,8 +475,8 @@ python -m soc_platform token lena@acme-demo.com lead            # prints a token
 - **With** (your `.env` has the Azure AI Foundry settings): narratives, analyst answers, report text and deep
   analysis are written by gpt-4.1-mini, grounded on the evidence and cited.
 
-**Check which mode you're in:** open **Reports**. It says either *"Narrative is written by the approved LLM
-(azure_foundry)"* or *deterministic*. Or call `GET /api/v1/llm/status`, which also shows the measured model response
+**Check which mode you're in:** open **Reports**. It says either *"Narrative is written by the approved AI
+model"* or *deterministic*. Or call `GET /api/v1/llm/status`, which also shows the measured model response
 times per workflow (median and 95th percentile).
 
 **If you expected the LLM but see deterministic:**

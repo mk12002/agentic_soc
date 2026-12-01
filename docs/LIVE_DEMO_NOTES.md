@@ -1183,7 +1183,9 @@ changes.
 - **Budgets:** monthly and daily tokens, a warning at 80 %, and the longest answer for smaller / larger models
   (1,500 / 3,000 tokens).
 - **Models in use:** the models features use, each with its price per million tokens in and out (list prices:
-  gpt-4.1-mini $0.40 / $1.60, gpt-4.1 $2.00 / $8.00, gpt-4.1-nano $0.10 / $0.40; editable). **Check these models
+  gpt-4.1-mini $0.40 / $1.60, gpt-4.1 $2.00 / $8.00, gpt-4.1-nano $0.10 / $0.40). Prices are optional: they are
+  edited under the collapsed *Track costs - enter prices (optional)* and only drive the cost figures; a model without a
+  price shows *not set (optional)* and its cost *no price set*. **Check these models
   answer** (admins) sends each a tiny request and shows *Yes* with its latency, or *No* with the reason (*HTTP 404:
   this model is not deployed on the endpoint*). A feature set to a model your endpoint does not serve falls back to
   the platform's own text on every call. Each feature's model box filters the provider's list as you type; more
@@ -1223,7 +1225,7 @@ changes.
 **What it is for (say this):** reporting whose numbers can't drift from the data, and audit evidence on demand.
 
 ### Section by section
-- **Callout:** *"Narrative is written by the approved LLM (azure_foundry) from computed figures; every sentence must
+- **Callout:** *"Narrative is written by the approved AI model from computed figures; every sentence must
   cite a figure or it is removed"*, or, with no AI, *"deterministic templates ... the figures are identical either
   way"*.
 - **Describe a report:**
