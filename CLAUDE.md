@@ -511,13 +511,15 @@ of comments: short, explaining *why*. Tests read like specifications (`test_<beh
   fallback; people: one lead fixes then locked, autonomous mode recomputes and records the suggestion and the lead's
   changes, re-baseline needs a reason and a different lead, decided once; the archive never rewritten, the trend and
   the executive comparison recalculated; the API end to end),
+  `test_llm_auto_select.py` (automatic model choice: the least capable model that suits the work and the input, an
+  administrator's model always wins, one retry on the next model up, never while the write lock is held, the pool),
   `test_live_llm.py` / `test_live_public_feeds.py` (opt-in).
 - **Comparing two runs figure-for-figure**: freeze the clock (`frozen_clock` fixture sets `SOC_CLOCK_FREEZE`) - risk
   decays with time, so a slower run otherwise rounds differently.
 - **New behaviour needs a test**; a bug fix needs a regression test that failed before the fix. Don't hard-code
   demo-specific values in new tests - derive from settings/data or run over `ESTATES`.
-- Current counts (keep docs in sync when they change): 1123 platform tests passing on SQLite (Python 3.11; 3.13 last
-  measured in round 39) and 1120 on PostgreSQL (round 41) - 1142 collected; skips: 14 opt-in live tests, the opt-in
+- Current counts (keep docs in sync when they change): 1140 platform tests passing on SQLite (Python 3.11, round 42;
+  3.13 last measured in round 39) and 1120 on PostgreSQL (round 41, before the 17 tests of round 42) - 1159 collected; skips: 14 opt-in live tests, the opt-in
   real Windows install, 3 per-estate repeats of input fuzzing, and database-specific checks (1 on SQLite, 4 on
   PostgreSQL); 204 engine tests, 115/115 features verified with `--browser --engine --live --llm` (round 40); the go-live round's
   offline run: 104/108 (the 4 opt-in live features need `--live --llm`, which calls the real model).

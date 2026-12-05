@@ -673,7 +673,7 @@ and recommendation is identical."
 
 | Check | Result |
 |---|---|
-| Platform test suite | 1123 passed on SQLite (with PostgreSQL's rules enforced) and 1120 on PostgreSQL 16 (a few database-specific checks run on only one of them), plus opt-in live tests |
+| Platform test suite | 1140 passed on SQLite (with PostgreSQL's rules enforced) and 1120 on PostgreSQL 16 (a few database-specific checks run on only one of them), plus opt-in live tests |
 | Live LLM suite (Azure AI Foundry, gpt-4.1-mini) | 9 passed: incident summaries, phishing explanations, analyst answers, deep analysis, all 7 standard reports, planner, every call OK on the pinned model, no pseudonym tokens reaching analysts |
 | Live public feeds (NVD, EPSS, CISA KEV) | passed |
 | Phishing ML engine suite | 205 passed |
@@ -833,7 +833,7 @@ added a guardrail that removes any sentence stating a figure that isn't in its e
 |---|---|
 | Is it hard-coded to the demo data? | No. The generalisation test renames the entire organisation and requires identical results and zero leaked names (W12). |
 | How is the Dome Score worked out, and can we change it? | Eight pillars, each computed from the records and shown with its count (identity, endpoint, vulnerability exposure, cloud posture, email, response, detection coverage, tool health). The score is the weighted average of the pillar scores shown, so anyone can recompute it from the screen. The weights are yours, and they are fixed once, at the start, so the score stays comparable. A lead either sets them with sliders (*Manual*) or lets the platform suggest them (*Autonomous*): a published formula over your tools, estate, blind spots, recent cases and a few setup answers the lead confirms; the AI drafts those answers, reviews the weights and answers questions, but only in cited words - it never sets a weight. Each weight is 5-30 and they add up to 100. One lead fixes them and they lock; changing them later is a re-baseline that needs a reason and a second lead. Past scores are never rewritten: the trend is recalculated under today's weights and the archive keeps every day as reported. A weight changes how much a pillar counts, never the pillar's own figure, and no figure on that screen comes from AI. |
-| How was it tested? | See §16. In short: 1123 platform tests, 204 engine tests, run on both SQLite and PostgreSQL; live tests (public feeds, the LLM); penetration tests; property-based fuzzing; time-travel tests; a consistency suite; a browser tour with an accessibility scan and an XSS probe; stress tests; and a feature-by-feature verification report. The platform also self-checks hourly. |
+| How was it tested? | See §16. In short: 1140 platform tests, 204 engine tests, run on both SQLite and PostgreSQL; live tests (public feeds, the LLM); penetration tests; property-based fuzzing; time-travel tests; a consistency suite; a browser tour with an accessibility scan and an XSS probe; stress tests; and a feature-by-feature verification report. The platform also self-checks hourly. |
 | What happens if the LLM or a tool goes down? | Nothing breaks. Connecting to the model gives up after 10 s; reading an answer after 30 s (short answers) or 120 s (long reviews). After 3 failures a circuit breaker answers from the deterministic path instantly for 60 s. Throttling is retried once. A stopped scheduler shows a banner on every screen. Every case is in FAILURE_MODES.md. |
 | Is it tuned to your demo data? | No. Seeded variants (different organisations, people, machines, volumes) run through the same tests, the browser tour and the live LLM; no output mentions the demo organisation. |
 | Do the numbers agree everywhere? | Yes, and it is proven continuously: the self-check recomputes each shared figure through every code path every hour, and the test suite compares them across dashboards, lists, briefs, answers, reports and the rendered screens. |
@@ -916,7 +916,7 @@ added a guardrail that removes any sentence stating a figure that isn't in its e
 | Report data sources / standard reports | 17 / 7 |
 | ATT&CK techniques in the coverage model | 56 |
 | Requirements | 102 implemented and tested + 15 implemented, awaiting client data/environment, 0 blocked |
-| Platform tests / engine tests | 1123 SQLite, 1120 PostgreSQL / 204 |
+| Platform tests / engine tests | 1140 SQLite, 1120 PostgreSQL / 204 |
 | Penetration test groups / fuzzing properties | 24 / 11, all passing |
 | Features verified | 115 of 115 |
 | Live LLM tests | 9, all passing on Azure AI Foundry gpt-4.1-mini |
@@ -1278,7 +1278,7 @@ browser."
 
 | Kind of testing | What it proves | Result |
 |---|---|---|
-| **Unit and workflow tests** | Every workflow, rule and formula behaves as specified | 1123 platform tests (on SQLite and PostgreSQL), 204 engine tests |
+| **Unit and workflow tests** | Every workflow, rule and formula behaves as specified | 1140 platform tests (on SQLite and PostgreSQL), 204 engine tests |
 | **Two database engines** | The same suite on SQLite and on PostgreSQL 16, the production engine. SQLite runs are held to PostgreSQL's rules (text length, 32-bit integers, NUL characters), so production-only bugs fail in every run | Both green |
 | **Consistency** | The same figure agrees on every surface (dashboards, lists, badges, brief, analyst tools, reports, generated documents, the rendered screen); re-running every pipeline changes nothing; LLM on or off gives identical figures | Green on 3 estates |
 | **Generalisation** | Seeded variant organisations (different people, machines, volumes, suppliers) give correct results, and no output mentions the demo organisation | Green |

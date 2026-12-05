@@ -146,7 +146,7 @@ immediately (section 6).
 
 | Activity | Result at the time of writing |
 |---|---|
-| Platform test suite on SQLite and PostgreSQL 16 | 1123 on SQLite, 1120 on PostgreSQL (database-specific checks run on only one of them) |
+| Platform test suite on SQLite and PostgreSQL 16 | 1140 on SQLite, 1120 on PostgreSQL (database-specific checks run on only one of them) |
 | Phishing ML engine tests | 205 passing |
 | Feature verification (including a real-browser tour, live public feeds and a live LLM) | 115 of 115 features verified |
 | Penetration suite, input fuzzing, static analysis, dependency audit | No open findings |

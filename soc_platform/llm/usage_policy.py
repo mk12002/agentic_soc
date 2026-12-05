@@ -14,6 +14,14 @@ The administrator sets, in the console (*AI usage* screen), without a restart:
   ``SOC_LLM_MODELS`` replaces the list), the most it may write (``max_output_tokens``), ``enabled: false`` to switch
   the model off for that feature alone, or ``follow: false`` to pin it to exactly the version chosen
 * **chosen_defaults** - the model for each size of work (``small`` / ``large``) a feature without its own choice uses
+  when automatic choice is off
+* **auto_select** - (default true) a feature without a model chosen for it gets the most suitable, most efficient model
+  for each call: the platform weighs what the feature asks of a model (``WORKFLOW_DEMAND``: a light structured choice,
+  routine narrative, or reasoning over many sources) and how much it is given to read, and takes the least capable
+  model of the pool that meets that need (cheaper first where prices are set). An answer that is not usable is asked
+  once more of the next model up. A model chosen for a feature by an administrator always wins.
+* **auto_models** - the pool automatic choice picks from; empty = the size defaults plus, when the provider or
+  ``SOC_LLM_MODELS`` lists only a few models (``AUTO_LIST_MAX``), every listed model
 * **auto_upgrade** - (default true) a chosen model follows its line: the platform moves to the newest version in the
   same generation after its own check (``llm.catalogue``); false offers every new version for approval instead
 * **prices** per model, so the usage screen can show cost and what another model would cost
@@ -55,7 +63,7 @@ DEFAULT_MODELS = (("gpt-4.1-nano", "small", 0.10, 0.40), ("gpt-4.1-mini", "small
                   ("gpt-4.1", "large", 2.00, 8.00))
 ANTHROPIC_MODELS = (("claude-haiku-4-5", "small"), ("claude-opus-5", "large"))   # the Anthropic provider's defaults
 KNOWN_PRICES = {name: (inp, out) for name, _, inp, out in DEFAULT_MODELS}
-COMPUTED = ("models", "default_models", "adopted")   # derived on every read; never stored
+COMPUTED = ("models", "default_models", "adopted", "auto_candidates")   # derived on every read; never stored
 ROLES = ("analyst", "lead", "auditor", "automation_admin", "admin", "ciso")
 
 # Every feature that calls the model: the tier its code asks for, and what it does (for the usage screen).
@@ -81,6 +89,20 @@ KNOWN_WORKFLOWS: dict[str, tuple[str, str, str]] = {
     "dome.rebaseline_impact": ("large", "person", "Dome Score re-baseline: what the new weights change"),
 }
 
+# What each feature asks of a model, for automatic choice: 1 = a short structured choice (plan, check), 2 = routine
+# narrative over one case's evidence, 3 = reasoning across many sources or a long written answer. A model's capability
+# comes from its name (``capability``); automatic choice takes the least capable model that meets the need.
+WORKFLOW_DEMAND: dict[str, int] = {
+    "incident.summary": 3, "phishing.explanation": 2, "intelligence.narrate": 2, "intelligence.brief": 3,
+    "intelligence.plan": 1, "intelligence.answer": 3, "intelligence.deep_analysis": 3, "report.plan": 2,
+    "tuning.draft": 2, "report.section.*": 3, "report.daily_exposure": 2, "report.weekly_vm": 2,
+    "llm.model_check": 1, "llm.model_upgrade_check": 1, "executive.brief": 3, "dome.profile_draft": 2,
+    "dome.weights_review": 3, "dome.weights_qa": 3, "dome.rebaseline_impact": 3,
+}
+DEMAND_WORDS = {1: "a short structured choice", 2: "routine narrative", 3: "reasoning across sources"}
+# A long input needs a model that reads it well: at least routine capability from ~4k tokens, the top from ~12k.
+AUTO_MEDIUM_INPUT, AUTO_LARGE_INPUT = 4_000, 12_000
+AUTO_LIST_MAX = 8          # a provider listing more models than this (a marketplace) offers only the chosen pool
 MIN_CALLS_FOR_ADVICE = 20
 REFUSED = ("budget_exceeded", "daily_budget_exceeded", "user_limit", "disabled_by_policy")
 
@@ -99,6 +121,19 @@ class LLMUsagePolicy(Base):
 
 def _size(name: str) -> str:
     return "small" if re.search(r"mini|nano|haiku|small|lite|flash", name, re.IGNORECASE) else "large"
+
+
+def capability(name: str) -> int:
+    """How capable a model is, from its name: 1 nano / lite, 2 mini / haiku / flash, 3 a standard model, 4 the top
+    of a family (opus, ultra, pro). Unknown names are standard models."""
+    n = (name or "").lower()
+    if re.search(r"nano|lite|tiny", n):
+        return 1
+    if re.search(r"mini|haiku|flash|small", n):
+        return 2
+    if re.search(r"opus|ultra|(^|[^a-z])pro([^a-z]|$)|large", n):
+        return 4
+    return 3
 
 
 def models(settings: Any, *, provider: str | None = None, catalogue: list[str] | None = None,
@@ -152,6 +187,10 @@ def defaults(settings: Any, *, provider: str | None = None, catalogue: list[str]
              deployment_settings: bool = True) -> dict[str, Any]:
     monthly = int(settings.llm_monthly_token_budget or 0)
     cat = models(settings, provider=provider, catalogue=catalogue, deployment_settings=deployment_settings)
+    # models the provider or the settings really list (not the built-in names): automatic choice may use them all
+    raw = (os.environ.get("SOC_LLM_MODELS") or "").strip() if deployment_settings else ""
+    listed = [n[:64] for n in (catalogue or [])] or [p.strip().partition("=")[0].strip()[:64]
+                                                     for p in raw.split(",") if p.strip()]
     return {
         "monthly_tokens": monthly,
         "daily_tokens": monthly // 10 if monthly else 0,
@@ -164,6 +203,9 @@ def defaults(settings: Any, *, provider: str | None = None, catalogue: list[str]
         "prices": {m["name"]: {"input": KNOWN_PRICES.get(m["name"], (0.0, 0.0))[0],
                                "output": KNOWN_PRICES.get(m["name"], (0.0, 0.0))[1]} for m in cat},
         "auto_upgrade": True,
+        "auto_select": True,
+        "auto_models": [],
+        "auto_candidates": listed if 0 < len(listed) <= AUTO_LIST_MAX else [],
         "models": cat,
         "default_models": default_models(settings, cat, deployment_settings=deployment_settings),
         "adopted": {},
@@ -186,7 +228,8 @@ def validate(doc: Any, model_names: list[str] | None = None) -> list[str]:
         return ["the policy must be an object"]
     out: list[str] = []
     allowed = {"monthly_tokens", "daily_tokens", "alert_at", "user_default", "roles", "users", "workflows",
-               "max_output_tokens", "prices", "auto_upgrade", "chosen_defaults", *COMPUTED}
+               "max_output_tokens", "prices", "auto_upgrade", "chosen_defaults", "auto_select", "auto_models",
+               *COMPUTED}
     names = list(model_names) if model_names is not None else None
 
     def known(m: Any) -> bool:
@@ -202,6 +245,12 @@ def validate(doc: Any, model_names: list[str] | None = None) -> list[str]:
         out.append("alert_at is a fraction between 0 and 1 (0.8 = warn at 80 %)")
     if "auto_upgrade" in doc and not isinstance(doc["auto_upgrade"], bool):
         out.append("auto_upgrade must be true or false")
+    if "auto_select" in doc and not isinstance(doc["auto_select"], bool):
+        out.append("auto_select must be true or false")
+    if "auto_models" in doc:
+        am = doc["auto_models"]
+        if not isinstance(am, list) or len(am) > 20 or not all(known(m) for m in am):
+            out.append("auto_models: up to 20 of the offered models (empty = the defaults): " + ", ".join(names or []))
     if "chosen_defaults" in doc:
         cd = doc["chosen_defaults"]
         if not isinstance(cd, dict) or any(k not in TIERS or not known(v) for k, v in cd.items()):
@@ -382,20 +431,86 @@ def workflow_key(workflow: str) -> str:
     return head if head in KNOWN_WORKFLOWS else workflow
 
 
-def rule_for(policy: dict[str, Any], workflow: str, asked_tier: str) -> dict[str, Any]:
-    """Model, size, output cap and on/off for one call. A feature without a chosen model (or with one no longer
-    deployed) uses the default model for the size its code asks for."""
+def auto_pool(policy: dict[str, Any]) -> list[str]:
+    """The models automatic choice picks from: the administrator's ``auto_models``, else the size defaults plus every
+    model a short provider / settings list offers. One model per line (a line's versions are one model: the version
+    used is the one the line adopted), preferring the size defaults."""
+    from soc_platform.llm.model_lines import parse
+
+    names = [m["name"] for m in policy.get("models") or []]
+    defaults_ = [n for n in (policy.get("default_models") or {}).values() if n]
+    pool = list(policy.get("auto_models") or []) or [*defaults_, *(policy.get("auto_candidates") or [])]
+    out: list[str] = []
+    lines: set[str] = set()
+    for n in pool:
+        if n in names and parse(n).line not in lines:
+            out.append(n)
+            lines.add(parse(n).line)
+    return out
+
+
+def demand(workflow: str, asked_tier: str, prompt_tokens: int | None = None) -> tuple[int, str]:
+    """What one call asks of a model (1-3) and why, in words: the feature's kind of work, raised by a long input."""
+    base = WORKFLOW_DEMAND.get(workflow_key(workflow)) or (3 if asked_tier == "large" else 2)
+    need, why = base, DEMAND_WORDS[base]
+    t = int(prompt_tokens or 0)
+    if t >= AUTO_LARGE_INPUT and need < 3:
+        need, why = 3, f"{why}, long input (~{t / 1000:.1f}k tokens)"
+    elif t >= AUTO_MEDIUM_INPUT and need < 2:
+        need, why = 2, f"{why}, longer input (~{t / 1000:.1f}k tokens)"
+    elif t:
+        why = f"{why}, ~{t / 1000:.1f}k tokens in"
+    return need, why
+
+
+def auto_ladder(policy: dict[str, Any], need: int) -> list[str]:
+    """The pool from least to most capable; within one capability the size default for this need, then cheaper (where
+    a price is set), then the order offered."""
+    prices = policy.get("prices") or {}
+    preferred = (policy.get("default_models") or {}).get("small" if need <= 2 else "large")
+    pool = auto_pool(policy)
+
+    def price(n: str) -> float:
+        p = prices.get(n) or {}
+        return float(p.get("output") or 0) + float(p.get("input") or 0)
+    return sorted(pool, key=lambda n: (capability(n), n != preferred, price(n), pool.index(n)))
+
+
+def auto_pick(policy: dict[str, Any], workflow: str, asked_tier: str,
+              prompt_tokens: int | None = None) -> dict[str, Any] | None:
+    """The most suitable, most efficient model for one call: the least capable model of the pool that meets the
+    call's need (the most capable when none does), and the next one up to retry an unusable answer on."""
+    need, why = demand(workflow, asked_tier, prompt_tokens)
+    ladder = auto_ladder(policy, need)
+    if not ladder:
+        return None
+    i = next((k for k, n in enumerate(ladder) if capability(n) >= need), len(ladder) - 1)
+    up = next((n for n in ladder[i + 1:] if capability(n) > capability(ladder[i])), None)
+    up = up or (ladder[i + 1] if i + 1 < len(ladder) else None)
+    return {"model": ladder[i], "escalate": up, "need": need, "why": f"auto: {why}"}
+
+
+def rule_for(policy: dict[str, Any], workflow: str, asked_tier: str,
+             prompt_tokens: int | None = None) -> dict[str, Any]:
+    """Model, size, output cap and on/off for one call. A model an administrator chose for the feature is used as
+    chosen. Otherwise, with automatic choice on (the default), the most suitable model for this call
+    (``auto_pick``: the feature's kind of work and ``prompt_tokens``, the size of its input); with it off, the
+    default model for the size of work the code asks for."""
     from soc_platform.llm.model_lines import parse
 
     r = (policy.get("workflows") or {}).get(workflow_key(workflow)) or {}
     cat = {m["name"]: m for m in policy.get("models") or []}
     name = r.get("model")
+    auto = None
     if name not in cat:
+        auto = auto_pick(policy, workflow, asked_tier, prompt_tokens) if policy.get("auto_select", True) else None
         tier = r.get("tier") or asked_tier
-        name = (policy.get("default_models") or {}).get(tier if tier in TIERS else "large")
+        name = auto["model"] if auto else (policy.get("default_models") or {}).get(tier if tier in TIERS else "large")
     chosen = name
-    if name and r.get("follow", True):                  # the newest version of the line the platform adopted
-        name = (policy.get("adopted") or {}).get(parse(name).line, name)
+
+    def newest(n: str | None) -> str | None:              # the newest version of the line the platform adopted
+        return (policy.get("adopted") or {}).get(parse(n).line, n) if n and r.get("follow", True) else n
+    name = newest(name)
     m = cat.get(name) or {"name": name or "", "deployment": None,
                           "size": r.get("tier") if r.get("tier") in TIERS else asked_tier if asked_tier in TIERS else "large"}
     # A model chosen for the feature brings its size's cap. Without a choice the default model serves the size of work
@@ -406,8 +521,17 @@ def rule_for(policy: dict[str, Any], workflow: str, asked_tier: str) -> dict[str
     cap = r.get("max_output_tokens") or caps.get(m["size"] if r.get("model") in cat else work)
     if not m.get("deployment") and name:      # an adopted version not (yet) on the offered list is still callable
         m = {**m, "deployment": name}
+    escalate = None
+    if auto and auto["escalate"]:
+        up = newest(auto["escalate"])
+        um = cat.get(up) or {"name": up, "deployment": up, "size": _size(up)}
+        if up != m["name"]:
+            escalate = {"model": um["name"], "deployment": um.get("deployment") or up, "tier": um["size"]}
+    why = (auto["why"] if auto else "chosen for this feature" if r.get("model") in cat
+           else f"default model for {work} work")
     return {"model": m["name"], "deployment": m["deployment"], "tier": m["size"], "max_output_tokens": cap,
-            "enabled": r.get("enabled", True), "chosen": chosen or "", "follow": r.get("follow", True)}
+            "enabled": r.get("enabled", True), "chosen": chosen or "", "follow": r.get("follow", True),
+            "auto": auto is not None, "why": why, "escalate": escalate}
 
 
 def limits_for(policy: dict[str, Any], user_id: str, roles: list[str]) -> dict[str, int]:
@@ -534,6 +658,7 @@ def usage_report(session: Session, policy: dict[str, Any], *, days: int = 30) ->
         features.append({
             "workflow": key, "description": what, "triggered_by": who, "code_default_tier": default_tier,
             "default_model": default_model, "model": rule["model"], "chosen": rule["chosen"],
+            "auto": rule["auto"], "auto_why": rule["why"] if rule["auto"] else None,
             "follow": rule["follow"], "tier": rule["tier"],
             "max_output_tokens": rule["max_output_tokens"], "enabled": rule["enabled"],
             "by_model": {m: v[0] + v[1] for m, v in sorted(a["tiers"].items())},

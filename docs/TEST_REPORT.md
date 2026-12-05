@@ -1,6 +1,6 @@
 # Test report - CyberDome platform
 
-Date: 2026-12-01 (rounds 15-41; earlier rounds 2026-09-24 to 2026-09-30) · Environment: Windows 11, Python 3.11.9 and 3.13.17, CPU only · Branch: `main`
+Date: 2026-12-05 (rounds 15-42; earlier rounds 2026-09-24 to 2026-09-30) · Environment: Windows 11, Python 3.11.9 and 3.13.17, CPU only · Branch: `main`
 
 This report covers what was tested, on what data, what was found, what was fixed, and what can
 **not** be claimed yet. Accuracy figures below come from synthetic or public data; they are design
@@ -8,7 +8,29 @@ evidence, not a statement of performance in the client's environment. That is me
 the client's own analyst dispositions (PH-T08, NFR-15), which the platform records automatically
 (`/api/v1/metrics/shadow`).
 
-## 0. Round 41 (2026-12-01) - latest results: the Dome Score baseline, and smaller console changes
+## 0. Round 42 (2026-12-05) - latest results: automatic model choice
+
+Aim: every AI feature without a model chosen by an administrator gets the best-suited, most efficient model per call.
+
+**What changed.** `llm/usage_policy.py`: `auto_select` (default on) and `auto_models` in the AI usage policy; each
+feature declares what it asks of a model (`WORKFLOW_DEMAND`); the gateway estimates the call's input and takes the
+least capable model of the pool that meets the need (capability from the model's name, then the preferred model for
+that size of work, then price); an unusable answer (not JSON, or every statement removed by the evidence check) is
+asked once more of the next model up; a model an administrator chose is always used as chosen. Each call records
+why its model was used (`llm_calls.routing`, shown under *Recent model calls*). AI usage screen: *Model choice*,
+*Automatic choice picks from*, and per feature "Auto (model)" with the reason.
+
+**Found by the tests.** The first version saved the first answer's log row before the retry: on SQLite the retry's
+model call then ran inside a write transaction (`test_demo_rehearsal.py`: 13 of 27 model calls write-locked). A call
+that may be retried now keeps its row in memory until its last model call; a new test fails without the fix.
+
+**Counts.** 1159 collected (17 new in `test_llm_auto_select.py`). SQLite on Python 3.11: **1140 passed, 19 skipped,
+0 failed**. PostgreSQL was not re-run in this round (1120 passed in round 41). ruff and bandit clean. Checked in a
+browser on a scratch demo: no page error; widening the pool to gpt-4.1-nano moved the planners and model checks to it.
+
+**Not claimed.** The cost effect of automatic choice on the measured bills (LLM_TOKENS_AND_COST) is not measured yet.
+
+## 0a. Round 41 (2026-12-01) - results: the Dome Score baseline, and smaller console changes
 
 Aim: fix the Dome Score weights once, at the start, so the score stays comparable - rules calculate, the AI analyses
 and challenges, people decide - and make the console changes the owner asked for.

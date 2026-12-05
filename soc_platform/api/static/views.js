@@ -1072,12 +1072,13 @@ async function AiUsage() {
       <td class="num small">${f.usable_rate == null ? '–' : pct(f.usable_rate)}${f.claims_dropped_rate == null ? '' : `<div class="t-sub">${pct(f.claims_dropped_rate)} statements dropped</div>`}</td>
       <td class="num small">${f.p95_ms == null ? '–' : (f.p95_ms / 1000).toFixed(1) + ' s'}</td>
       <td>${status(ADV_K[f.advice] || 'info', cap(f.advice))}<div class="t-sub">${esc(f.why)}</div></td>
-      <td>${edit ? `${modelPick('wt-' + f.workflow, r.model, f.default_model + ' (default)', 'Model for ' + f.workflow)}
+      <td>${edit ? `${modelPick('wt-' + f.workflow, r.model, f.auto ? 'Auto (' + f.default_model + ')' : f.default_model + ' (default)', 'Model for ' + f.workflow)}
+        ${f.auto && !r.model ? `<div class="t-sub" style="white-space:normal">${esc(f.auto_why.replace(/^auto: /, ''))} · type a model to fix it</div>` : ''}
         <input class="input" style="width:90px;margin-top:4px" id="wm-${esc(f.workflow)}" aria-label="Output cap for ${esc(f.workflow)}" placeholder="cap ${esc(P.max_output_tokens[f.tier] || '')}" value="${esc(r.max_output_tokens || '')}">
         <label class="inline small" style="margin-top:4px"><input type="checkbox" id="we-${esc(f.workflow)}"${r.enabled === false ? '' : ' checked'}> on</label>
         <label class="inline small" style="margin-top:4px" title="Follow the newest version of this model's line"><input type="checkbox" id="wf-${esc(f.workflow)}"${r.follow === false ? '' : ' checked'}> newest</label>
         ${f.chosen && f.model !== f.chosen ? `<div class="t-sub">in use: ${esc(f.model)}</div>` : ''}`
-        : `<span class="tag" style="white-space:nowrap">${esc(f.model)}</span>${f.enabled ? '' : ' ' + chip('off', 'medium plain')}${f.follow === false ? ' ' + chip('pinned', 'medium plain') : ''}`}</td></tr>`; };
+        : `<span class="tag" style="white-space:nowrap">${esc(f.model)}</span>${f.auto ? ' ' + chip('auto', 'low plain') : ''}${f.enabled ? '' : ' ' + chip('off', 'medium plain')}${f.follow === false ? ' ' + chip('pinned', 'medium plain') : ''}`}</td></tr>`; };
   const lim = (id, v, ph, label) => `<input class="input" style="width:100%;min-width:11ch;max-width:130px" id="${id}" aria-label="${esc(label || id)}" value="${v == null ? '' : esc(v)}" placeholder="${esc(ph || '')}"${edit ? '' : ' readonly'}>`;
   const roleRows = pol.roles.map(r => { const v = (P.roles || {})[r] || {}; return `<tr><td class="small">${esc(roleName(r))}</td><td>${lim('rh-' + r, v.hourly_tokens, 'everyone', roleName(r) + ' per hour')}</td><td>${lim('rd-' + r, v.daily_tokens, 'everyone', roleName(r) + ' per day')}</td></tr>`; });
   const row2 = (label, a, b) => `<tr><td class="small">${label}</td><td>${a}</td><td>${b || ''}</td></tr>`;
@@ -1086,7 +1087,8 @@ async function AiUsage() {
   // the models features actually use (the provider's list can hold hundreds): their prices and the answer check
   const names = new Set(pol.models.map(m => m.name));
   const inUse = [...new Set([...u.features.map(f => f.model), ...Object.values(pol.default_models), ...Object.values(P.chosen_defaults || {}),
-    ...Object.values(P.workflows || {}).map(w => w.model)].filter(n => n && names.has(n)))].sort();
+    ...Object.values(P.workflows || {}).map(w => w.model), ...(P.auto_select === false ? [] : pol.auto_pool || [])].filter(n => n && names.has(n)))].sort();
+  const autoOn = P.auto_select !== false;
   window.__aiInUse = inUse;
   const userOver = Object.entries(P.users || {}).map(([k, v]) => `${k} | ${v.hourly_tokens ?? ''} | ${v.daily_tokens ?? ''}`).join('\n');
   setMainG(__g, page('AI usage & limits', 'Who and what uses the model, what it costs, and the limits that apply. Over any limit the platform answers from the same evidence without the model - nothing fails.', '',
@@ -1107,7 +1109,9 @@ async function AiUsage() {
           row2('Daily tokens', lim('lp-day', P.daily_tokens, '', 'Daily tokens')),
           row2('Warn at (fraction of the month)', lim('lp-alert', P.alert_at, '', 'Warn at')),
           row2('Longest answer: smaller / larger models', lim('lp-cs', P.max_output_tokens.small, '', 'Longest answer, smaller models'), lim('lp-cl', P.max_output_tokens.large, '', 'Longest answer, larger models')),
-          row2('Default model: routine / reports', defSel('small'), defSel('large')),
+          row2('Model choice', `<label class="inline small" title="A feature without a model typed against it gets the most suitable, most efficient model for each task: by the kind of work and how much it has to read. An unusable answer is asked once more of the next model up."><input type="checkbox" id="lp-autosel"${autoOn ? ' checked' : ''}${edit ? '' : ' disabled'}> Automatic - the best-suited model per task</label>`),
+          row2('Automatic choice picks from', `<input class="input" id="lp-pool" aria-label="Models automatic choice picks from" style="width:100%;min-width:14ch" placeholder="${esc((pol.auto_pool || []).join(', '))}" value="${esc((P.auto_models || []).join(', '))}"${edit ? '' : ' readonly'}><div class="t-sub">comma list; empty = ${esc((pol.auto_pool || []).join(', ') || 'the defaults')}</div>`),
+          row2(autoOn ? 'Preferred model: routine / reports' : 'Default model: routine / reports', defSel('small'), defSel('large')),
           row2('Newer versions automatically', `<label class="inline small"><input type="checkbox" id="lp-auto"${P.auto_upgrade === false ? '' : ' checked'}${edit ? '' : ' disabled'}> after a check</label>`)]), {flush: true, sub: 'tokens; 0 = no cap'})}
       ${card('Limits per person', `<div class="small muted" style="margin-bottom:6px">Questions, deep analysis and reports a person asks for. Scheduled work counts only against the budgets. 0 = no model text for them.</div>
         ${table(['Who', 'Per hour', 'Per day'], [row2('<b>Everyone</b>', lim('lu-h', P.user_default.hourly_tokens, '', 'Everyone per hour'), lim('lu-d', P.user_default.daily_tokens, '', 'Everyone per day')), ...roleRows], {flush: true})}
@@ -1136,7 +1140,7 @@ async function AiUsage() {
 async function loadCalls() {
   const q = new URLSearchParams({limit: '50'}); if ($('#lc-wf').value) q.set('workflow', $('#lc-wf').value); if ($('#lc-st').value) q.set('status', $('#lc-st').value);
   const xs = await api('/api/v1/admin/llm/calls?' + q.toString());
-  $('#lcalls').innerHTML = table(['When', 'Feature', 'Outcome', {h: 'Tokens', num: 1}, ''], xs.map(c => `<tr><td class="mono small">${dt(c.ts)}</td><td class="mono small">${esc(c.workflow)}<div class="t-sub">${esc(c.actor || 'scheduled')} · ${esc(c.requested_model || c.tier || '')}</div></td>
+  $('#lcalls').innerHTML = table(['When', 'Feature', 'Outcome', {h: 'Tokens', num: 1}, ''], xs.map(c => `<tr><td class="mono small">${dt(c.ts)}</td><td class="mono small">${esc(c.workflow)}<div class="t-sub">${esc(c.actor || 'scheduled')} · ${esc(c.requested_model || c.tier || '')}</div>${c.routing ? `<div class="t-sub" style="white-space:normal">${esc(c.routing)}</div>` : ''}</td>
     <td>${status(c.status === 'ok' ? 'ok' : 'medium', c.status)}${c.claims_dropped ? `<div class="t-sub">${nf(c.claims_dropped)} removed</div>` : ''}</td><td class="num small">${nf((c.prompt_tokens || 0) + (c.completion_tokens || 0))}</td>
     <td>${c.trace_id ? `<a href="#/trace/${encodeURIComponent(c.trace_id)}">Trace</a>` : ''}</td></tr>`), {flush: true, empty: 'No model calls match'});
 }
@@ -1154,6 +1158,8 @@ async function saveLlmPolicy() {
   $('#lpout').innerHTML = '';
   const names = new Set(pol.models.map(m => m.name)), bad = [];   // a typed model name must be one the provider offers
   [...Object.keys(pol.workflows).map(w => 'wt-' + w), 'cd-small', 'cd-large'].forEach(id => { const el = $(`[id="${id}"]`); if (el && el.value.trim() && !names.has(el.value.trim())) bad.push(el.value.trim()); });
+  const pool = (($('#lp-pool') || {}).value || '').split(',').map(x => x.trim()).filter(Boolean);
+  pool.forEach(n => { if (!names.has(n)) bad.push(n); });
   if (bad.length) { $('#lpout').innerHTML = `<div class="callout danger mt"><div class="small">Not a model the provider offers: ${esc(bad.join(', '))}. Pick one from the list, or leave the box empty for the default.</div></div>`; return; }
   P.prices = Object.fromEntries(Object.entries(P.prices || {}).filter(([n]) => names.has(n)));
   window.__aiInUse.forEach((n, i) => { P.prices[n] = {input: num('mpi-' + i, true) ?? 0, output: num('mpo-' + i, true) ?? 0}; });
@@ -1164,7 +1170,8 @@ async function saveLlmPolicy() {
   P.workflows = {}; Object.keys(pol.workflows).forEach(w => { const t = $(`[id="wt-${w}"]`), m = $(`[id="wm-${w}"]`), e = $(`[id="we-${w}"]`), fo = $(`[id="wf-${w}"]`); if (!t) return; const r = {};
     if (t.value.trim()) r.model = t.value.trim(); if ((m.value || '').trim()) r.max_output_tokens = parseInt(m.value, 10); if (!e.checked) r.enabled = false; if (fo && !fo.checked) r.follow = false; if (Object.keys(r).length) P.workflows[w] = r; });
   P.chosen_defaults = {}; ['small', 'large'].forEach(k => { const v = (($('#cd-' + k) || {}).value || '').trim(); if (v) P.chosen_defaults[k] = v; });
-  P.auto_upgrade = !!($('#lp-auto') || {}).checked; delete P.adopted;
+  P.auto_upgrade = !!($('#lp-auto') || {}).checked; delete P.adopted; delete P.auto_candidates;
+  P.auto_select = !!($('#lp-autosel') || {}).checked; P.auto_models = [...new Set(pool)];
   try { await post('/api/v1/admin/llm/policy', {policy: P, note: $('#lp-note').value.trim()}); toast('AI usage policy saved - in force for the next model call'); AiUsage(); }
   catch (e) { let d; try { d = JSON.parse(e.message).detail; } catch (x) { d = null; } if (d) $('#lpout').innerHTML = `<div class="callout danger mt"><div class="small">${esc(d)}</div></div>`; }
 }

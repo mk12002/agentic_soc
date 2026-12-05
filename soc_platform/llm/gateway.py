@@ -27,7 +27,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from soc_platform.config import Settings, secret
-from soc_platform.core.models import LLMCall
+from soc_platform.core.models import LLMCall, new_id, utcnow
 from soc_platform.llm.redaction import Redactor
 
 GROUNDING_RULES = (
@@ -421,26 +421,34 @@ class LLMGateway:
         return self._complete(workflow, system, user, tier=tier, redactor=redactor)[0]
 
     def _complete(self, workflow: str, system: str, user: str, *, tier: str = "large",
-                  redactor: Redactor | None = None) -> tuple[dict[str, Any] | None, LLMCall | None]:
-        """The model call: the usage policy decides whether it may run, on which tier and how long its answer may be.
-        Returns the parsed answer and its log row (grounded() records how many statements survived the evidence
-        check on it). Raises BudgetExceeded when the policy refuses - every caller falls back."""
+                  redactor: Redactor | None = None, retry_on: dict[str, Any] | None = None, hold: bool = False,
+                  ) -> tuple[dict[str, Any] | None, LLMCall | None, dict[str, Any]]:
+        """The model call: the usage policy decides whether it may run, on which model and how long its answer may
+        be. With automatic choice the model suits this call (the feature's kind of work and the size of the prompt),
+        and an answer that is not JSON is asked once more of the next model up. Returns the parsed answer, its log
+        row (grounded() records how many statements survived the evidence check on it) and the rule used.
+        ``retry_on``: the model to use instead (the retry). ``hold``: the answer's log row is returned unsaved, for
+        the caller to save after its last model call (``_save``) - a saved row starts a write transaction, and on
+        SQLite a model call made inside one blocks every other writer. Raises BudgetExceeded when the policy refuses -
+        every caller falls back."""
         from soc_platform.llm.usage_policy import rule_for
 
         red = redactor or self.redactor_factory()
         red.internal_domains |= set(self.settings.org_domains)
         prompt = red.redact(user) if self.settings.llm_redact_pii else user
-        rule = rule_for(self.policy(), workflow, tier)
+        rule = rule_for(self.policy(), workflow, tier, prompt_tokens=(len(system) + len(prompt)) // 4)
+        if retry_on:
+            rule = {**rule, **retry_on, "escalate": None}
         refused = self._refusal(workflow)
         if refused:
             self.notice = refused[1]
             self._log(workflow, prompt, refused[1], 0, 0, "none", status=refused[0], tier=rule["tier"],
-                      requested_model=rule["model"])
+                      requested_model=rule["model"], routing=rule["why"])
             raise (UserLimitExceeded if refused[0] == "user_limit" else BudgetExceeded)(f"{refused[1]} ({workflow})")
         if _Breaker.is_open():
             self._log(workflow, prompt, "model endpoint failing - circuit open, deterministic path used", 0, 0, "none",
-                      status="circuit_open", tier=rule["tier"], requested_model=rule["model"])
-            return None, None
+                      status="circuit_open", tier=rule["tier"], requested_model=rule["model"], routing=rule["why"])
+            return None, None, rule
         kwargs: dict[str, Any] = {"tier": rule["tier"]}
         if rule["max_output_tokens"] and _accepts_max_tokens(self.provider):
             kwargs["max_tokens"] = int(rule["max_output_tokens"])
@@ -465,22 +473,34 @@ class LLMGateway:
             self._log(workflow, prompt, f"{type(exc).__name__}: {exc}", 0, 0, "error",
                       status="auth_error" if is_auth_error(exc) else "error",
                       latency_ms=round((time.perf_counter() - started) * 1000), tier=rule["tier"],
-                      max_tokens=kwargs.get("max_tokens"), requested_model=rule["model"])
-            return None, None
+                      max_tokens=kwargs.get("max_tokens"), requested_model=rule["model"], routing=rule["why"])
+            return None, None, rule
         latency = round((time.perf_counter() - started) * 1000)
         if out is None:
-            return None, None
+            return None, None, rule
         _Breaker.record(True)
         parsed = _parse_json(out.text)
         status = ("unparseable" if parsed is None else
                   "ok" if pinned_ok(self.settings.llm_model_version, rule["model"] if kwargs.get("model") else None,
                                     out.model) else "model_version_mismatch")
+        retry = parsed is None and bool(rule.get("escalate"))
         row = self._log(workflow, prompt, out.text, out.prompt_tokens, out.completion_tokens, out.model, status=status,
                         latency_ms=latency, tier=rule["tier"], max_tokens=kwargs.get("max_tokens"),
-                        requested_model=rule["model"])
+                        requested_model=rule["model"], routing=rule["why"], save=not (hold or retry))
+        if retry:                           # automatic choice: the next model up gets one more try
+            done = self._complete(workflow, system, user, tier=tier, redactor=red, hold=hold,
+                                  retry_on=self._retry(rule, "the answer was not usable JSON"))
+            self._save(row)                 # the first answer's record, once no model call is left to make
+            return done
         if parsed is None:
-            return None, row
-        return json.loads(red.restore(json.dumps(parsed))), row
+            return None, row, rule
+        return json.loads(red.restore(json.dumps(parsed))), row, rule
+
+    @staticmethod
+    def _retry(rule: dict[str, Any], reason: str) -> dict[str, Any]:
+        up = rule["escalate"]
+        return {"model": up["model"], "deployment": up["deployment"], "tier": up["tier"],
+                "why": f"auto: retried on {up['model']} - {reason} on {rule['model']}"}
 
     def grounded(self, workflow: str, question: str, evidence: list[dict[str, Any]], *,
                  tier: str = "large", redactor: Redactor | None = None,
@@ -491,10 +511,27 @@ class LLMGateway:
             return {"summary": "Insufficient evidence: no evidence was retrieved for this question.",
                     "claims": [], "grounded": True, "insufficient_evidence": True, "source": "deterministic"}
         user = grounded_prompt(question, evidence, extra_schema)
+        retry_on: dict[str, Any] | None = None
+        held: list[LLMCall | None] = []    # saved after the last model call: no write lock while a model answers
         try:
-            data, row = self._complete(workflow, GROUNDING_RULES, user, tier=tier, redactor=redactor)
-        except BudgetExceeded:
-            data, row = None, None
+            for _attempt in range(2):      # automatic choice: an answer the evidence check empties goes one model up
+                try:
+                    data, row, rule = self._complete(workflow, GROUNDING_RULES, user, tier=tier, redactor=redactor,
+                                                     retry_on=retry_on, hold=True)
+                except BudgetExceeded:
+                    return deterministic_grounded(evidence)
+                held.append(row)
+                out = self._grounded_answer(data, row, question, evidence, valid)
+                if out is not None or not data or not rule.get("escalate"):
+                    break
+                retry_on = self._retry(rule, "no statement survived the evidence check")
+        finally:
+            self._save(*held)
+        return out if out is not None else deterministic_grounded(evidence)
+
+    def _grounded_answer(self, data: dict[str, Any] | None, row: LLMCall | None, question: str,
+                         evidence: list[dict[str, Any]], valid: set[str]) -> dict[str, Any] | None:
+        """The model's answer with what the evidence does not support removed; None when nothing usable is left."""
         if data:
             claims = validate_claims(data.get("claims"), valid)
             by_id = {str(e["id"]): f"{e['claim']} {json.dumps({k: v for k, v in e.items() if k not in {'id', 'claim'}}, default=str)}"
@@ -518,13 +555,14 @@ class LLMGateway:
                     row.claims_kept, row.claims_dropped = len(checked), len(dropped) + removed
                     row.guardrail = {"kept": len(checked), "dropped": dropped[:50],
                                      "summary_sentences_removed": removed}
-                    self.s.flush()
+                    if row in self.s:
+                        self.s.flush()
             if checked or insufficient:
                 missing = [str(m)[:300] for m in model_list(data.get("missing")) if isinstance(m, (str, int, float))]
                 return {**data, "summary": summary, "claims": checked, "grounded": True, "missing": missing[:20],
                         "insufficient_evidence": insufficient, "source": "llm",
                         "dropped_unsupported_figures": len(claims) - len(checked) + removed}
-        return deterministic_grounded(evidence)
+        return None
 
     def probe(self, models: list[dict[str, str]]) -> list[dict[str, Any]]:
         """Ask each listed model for a one-word answer, so an administrator sees which ones the endpoint really
@@ -612,24 +650,36 @@ class LLMGateway:
 
     def _log(self, workflow: str, prompt: str, response: str, pt: int, ct: int, model: str, *, status: str,
              latency_ms: int | None = None, tier: str | None = None, max_tokens: int | None = None,
-             requested_model: str | None = None) -> LLMCall:
+             requested_model: str | None = None, routing: str | None = None, save: bool = True) -> LLMCall:
         from soc_platform.core.observability import current_trace, event
 
         actor = getattr(self.actor, "id", self.actor) if self.actor is not None else None
         with self._lock:
-            row = LLMCall(workflow=workflow, provider=self.provider.name, model=model, prompt_redacted=prompt,
+            row = LLMCall(id=new_id(), ts=utcnow(), workflow=workflow, provider=self.provider.name, model=model,
+                          prompt_redacted=prompt,
                           response=response, prompt_tokens=pt, completion_tokens=ct, status=status, grounded=True,
                           latency_ms=latency_ms, tier=tier, actor=str(actor)[:256] if actor else None,
                           max_tokens=max_tokens, trace_id=current_trace(),
-                          requested_model=(requested_model or None) and requested_model[:64])
-            self.s.add(row)
-            self.s.flush()
+                          requested_model=(requested_model or None) and requested_model[:64],
+                          routing=routing or None)
+            if save:
+                self.s.add(row)
+                self.s.flush()
         event("llm.call", 30 if status in ("error", "unparseable", "model_version_mismatch") else 20,
-              call_id=row.id, workflow=workflow, tier=tier, requested_model=requested_model, status=status,
+              call_id=row.id, workflow=workflow, tier=tier, requested_model=requested_model, routing=routing,
+              status=status,
               model=model, prompt_tokens=pt,
               completion_tokens=ct, latency_ms=latency_ms, actor=row.actor,
               detail=response[:300] if status not in ("ok", "model_version_mismatch") else None)
         return row
+
+    def _save(self, *rows: LLMCall | None) -> None:
+        """Save call records held back while a model call was still to come."""
+        with self._lock:
+            for r in rows:
+                if r is not None and r not in self.s:
+                    self.s.add(r)
+            self.s.flush()
 
 
 # Standalone quantities in model text (counts, scores, percentages, times). Digits inside names, IPs, CVE ids,

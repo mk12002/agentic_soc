@@ -237,6 +237,20 @@ and a unified cross-tool timeline.
   person, each model's price, how often answers were usable and how many statements the evidence check removed, and
   advises a smaller or larger model per feature from those figures. Over a limit the platform answers without the
   model and says why.
+* **Automatic model choice** (same screen, on by default): a feature with no model typed against it gets the
+  best-suited, most efficient model **for each call**. The platform weighs what the feature asks of a model (a short
+  structured choice such as the assistant's plan or a model check; routine narrative such as a phishing explanation;
+  reasoning across sources such as an incident summary, the brief, deep analysis or a report section) and how much the
+  call has to read (from about 4k tokens of input at least a routine model, from about 12k the top of the pool), then
+  takes the least capable model of the pool that meets that need - the preferred model for that size of work first,
+  then the cheaper where prices are set. Capability is read from the model's name (nano / lite, mini / haiku / flash,
+  a standard model, opus / ultra / pro). An answer that is not usable JSON, or whose every statement the evidence
+  check removes, is asked once more of the next model up. The pool is the preferred models plus, when the provider
+  or `SOC_LLM_MODELS` lists eight models or fewer, every listed model; *Automatic choice picks from* names it
+  exactly. **A model an administrator types against a feature always wins** and is never swapped. Each call records
+  why its model was used (*Recent model calls*: "auto: routine narrative, ~3.1k tokens in", "auto: retried on
+  gpt-4.1 - the answer was not usable JSON on gpt-4.1-mini", "chosen for this feature"). The choice of model never
+  changes a figure, a verdict or an action.
 * **AI integration** (same screen, administrators): the model provider and its credentials - the organisation's
   in-house LLM gateway through its SDK with a **service account** (auth token and session token; everyone signs in
   with SSO, every call uses the service account, each person's own limits still apply), or an **API key** for

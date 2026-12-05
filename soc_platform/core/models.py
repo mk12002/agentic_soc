@@ -370,6 +370,7 @@ class LLMCall(Base):
     claims_dropped: Mapped[int | None] = mapped_column(Integer, nullable=True)  # ... and removed by the evidence check
     guardrail: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)   # what was removed, and why
     max_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)      # the answer cap sent with the call
+    routing: Mapped[str | None] = mapped_column(BoundedText(200), nullable=True)   # why this model (auto / chosen)
     trace_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
 
 

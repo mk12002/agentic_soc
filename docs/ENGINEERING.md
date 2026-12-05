@@ -905,6 +905,19 @@ chosen deployment to the provider (`model=`); a model the endpoint does not serv
 deterministic text is used, so *Check these models answer* (AI usage, *Models in use*) sends each model a feature
 uses a tiny request to find that. It checks only the models in use: a provider's list can hold hundreds.
 
+**Automatic model choice** (`usage_policy.auto_pick`, policy `auto_select`, default on) replaces the fixed size
+default for features without a chosen model. Each feature declares what it asks of a model (`WORKFLOW_DEMAND`: 1 a
+short structured choice, 2 routine narrative, 3 reasoning across sources); the gateway estimates the call's input
+(characters / 4) and raises the need for long inputs (>= 4k tokens: at least 2; >= 12k: 3). The pool
+(`auto_pool`: `auto_models`, else the size defaults plus a provider / settings list of at most `AUTO_LIST_MAX` = 8
+models, one model per line, the line's adopted version used) is ordered by `capability` (from the name: 1 nano /
+lite, 2 mini / haiku / flash, 3 standard, 4 opus / ultra / pro), then the size default, then price; the least capable
+model meeting the need is used. An unparseable answer, or a grounded answer the evidence check empties, is retried
+once on the next model up (`rule["escalate"]`); a chosen model is never swapped. A call that may still be retried keeps its log row in memory and saves it after the last model call (`hold` / `_save`): a saved row opens a write transaction, and the rehearsal test caught the retry's model call running inside it. Why each call used its model is
+stored on `llm_calls.routing`. Model choice is not decisional: figures, verdicts and actions are computed in code and
+identical with any model or none. Why by name and price rather than a model-ranked router: it is predictable, costs
+no extra call, and an administrator can read and override it.
+
 ### 12.2 Controls on every call
 
 1. **Approved endpoints only.** A provider refuses an endpoint not in `SOC_LLM_APPROVED_ENDPOINTS` (fail closed).

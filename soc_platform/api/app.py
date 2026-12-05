@@ -1652,7 +1652,7 @@ def audit(subject_id: str | None = None, actor_id: str | None = None, event_type
 
 def _llm_call_row(c: Any, *, full: bool = False) -> dict[str, Any]:
     out = {"id": c.id, "ts": c.ts.isoformat(), "workflow": c.workflow, "tier": c.tier,
-           "requested_model": c.requested_model, "status": c.status,
+           "requested_model": c.requested_model, "routing": c.routing, "status": c.status,
            "actor": c.actor, "provider": c.provider, "model": c.model, "prompt_tokens": c.prompt_tokens,
            "completion_tokens": c.completion_tokens, "latency_ms": c.latency_ms, "claims_kept": c.claims_kept,
            "claims_dropped": c.claims_dropped, "max_tokens": c.max_tokens, "trace_id": c.trace_id}
@@ -2146,14 +2146,14 @@ class LlmPolicyBody(BaseModel):
 def llm_policy_get(_: Principal = Depends(need(Perm.READ_AUDIT)), s: Session = Depends(db_session, scope="function")):
     """The AI usage policy in force (budgets, per-user limits, per-feature model), the models that can be chosen,
     its defaults and its history."""
-    from soc_platform.llm.usage_policy import KNOWN_WORKFLOWS, ROLES, TIERS, UsagePolicyStore
+    from soc_platform.llm.usage_policy import KNOWN_WORKFLOWS, ROLES, TIERS, UsagePolicyStore, auto_pool
 
     st = UsagePolicyStore(s, get_settings())
     pol = st.active()
     return {"policy": pol, "defaults": st.base(), "history": st.history(),
             "workflows": {k: {"default_tier": v[0], "triggered_by": v[1], "description": v[2]}
                           for k, v in KNOWN_WORKFLOWS.items()}, "roles": list(ROLES), "tiers": list(TIERS),
-            "models": pol["models"], "default_models": pol["default_models"]}
+            "models": pol["models"], "default_models": pol["default_models"], "auto_pool": auto_pool(pol)}
 
 
 class LlmModelsCheckBody(BaseModel):

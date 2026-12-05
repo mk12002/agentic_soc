@@ -117,6 +117,10 @@ Monthly (30 days):
 - **The cheapest lever at scale is a smaller model for routine text.** On the AI usage screen, set phishing
   explanations, finding narratives and the planners to gpt-4.1-nano (or point `SOC_LLM_DEPLOYMENT_SMALL` at it, which
   moves every routine feature at once), with no code change; the large SOC's bill drops by about 28 %.
+- **Automatic model choice** (on by default) does part of this per call: with gpt-4.1-nano in the pool (*Automatic
+  choice picks from*), the planners and model checks use it and routine narrative uses gpt-4.1-mini unless its input
+  is long. A retry on the next model up costs a second call only when the first answer was unusable. Its effect on
+  the bill has not been measured yet: the figures in this document were measured with fixed models per size.
 - **Batch pricing.** Azure and OpenAI batch APIs are about 50 % cheaper for work that can wait (nightly
   reports, bulk re-narration). The platform does not use batch mode today; it is a possible further saving for
   scheduled reports.

@@ -77,6 +77,11 @@ and per feature the model (by name, from `SOC_LLM_MODELS`), the longest answer a
 answer* confirms the endpoint serves each model in use. Each change is versioned and audited and applies to
 the next model call. Over a limit the platform answers without the model and tells the person why. The same screen
 shows use and cost per feature and per person and advises small or large per feature from measured quality figures.
+**Automatic model choice** (*Model choice*, on by default) gives every feature without a model of its own the
+best-suited model per call - by the feature's kind of work and the size of its input - from the pool shown in
+*Automatic choice picks from* (empty = the preferred models, plus every listed model when the provider or
+`SOC_LLM_MODELS` lists eight or fewer), and retries an unusable answer once on the next model up. A model typed
+against a feature is always used as typed. *Recent model calls* shows why each call used its model.
 Details and sizing: [LLM_TOKENS_AND_COST.md](LLM_TOKENS_AND_COST.md) sections 4 and 4b.
 
 **An organisation's own LLM gateway** (one internal endpoint in front of Claude, Gemini and OpenAI models) is a
